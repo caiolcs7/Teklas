@@ -1,0 +1,20 @@
+# Roteiro de teste do MVP com o PSR-E353
+
+Faça uma vez no notebook Windows (Chrome ou Edge) e outra no Android (Chrome, cabo OTG).
+Antes: teclado ligado e cabo USB conectado ao PC ou ao celular. Volume do sistema em 50%.
+
+| # | Ação | Resultado esperado | Windows | Android |
+|---|---|---|---|---|
+| 1 | Abrir o app com o cabo já conectado | Status mostra o nome do teclado em até 2 s; tocar na tela ativa o som | | |
+| 2 | Tocar uma escala de pianíssimo a fortíssimo | Dinâmica contínua, sem saltos bruscos de volume ou de timbre | | |
+| 3 | Acorde de 10 notas com o pedal pressionado, repetido várias vezes | Sem estalos nem cortes | | |
+| 4 | Pedal de sustain | Segura as notas e solta ao tirar o pé | | |
+| 5 | Tirar o cabo enquanto toca | Silêncio imediato; status "Conecte o teclado" | | |
+| 6 | Recolocar o cabo | Volta sozinho, sem recarregar | | |
+| 7 | "Definir divisão" e tocar B3 | Duas camadas; cada lado do teclado toca a sua | | |
+| 8 | Barra de espaço (PC) ou botão PÂNICO | Tudo silencia | | |
+| 9 | Instalar (ícone na barra do navegador), fechar, ligar o modo avião e abrir | Abre e toca normalmente | | |
+| 10 | Ver a latência no topo | Menor que 20 ms no Windows | | |
+
+Anote valores e problemas em cada célula. Se o item 10 passar de 20 ms no Windows, informe o modelo da
+placa de som ou interface: o próximo passo é testar com uma interface de áudio USB.
