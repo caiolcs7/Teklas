@@ -24,3 +24,12 @@ describe('velocity', () => {
     expect(velToGain(1)).toBeLessThan(0.02);
   });
 });
+
+import { sfzVelGain } from '../../src/core/velocity';
+describe('sfzVelGain', () => {
+  it('amp_veltrack 73% como no SFZ do Salamander', () => {
+    expect(sfzVelGain(127, 0.73)).toBeCloseTo(1, 6);
+    expect(sfzVelGain(1, 0.73)).toBeCloseTo(0.27, 2);
+    expect(sfzVelGain(64, 0.73)).toBeCloseTo(0.27 + 0.73 * (64 / 127) ** 2, 6);
+  });
+});

@@ -13,3 +13,9 @@ export function velToGain(vel: number): number {
   const x = 1 - Math.min(127, Math.max(1, vel)) / 127;
   return 10 ** ((-40 * x * x) / 20);
 }
+
+/** Ganho de amplitude do SFZ (amp_veltrack): (1 - track) + track·(vel/127)². */
+export function sfzVelGain(vel: number, track: number): number {
+  const x = Math.min(127, Math.max(1, vel)) / 127;
+  return 1 - track + track * x * x;
+}
