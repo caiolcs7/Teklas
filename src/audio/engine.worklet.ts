@@ -7,8 +7,7 @@ declare class AudioWorkletProcessor { readonly port: MessagePort; constructor(o?
 
 class LcaEngine extends AudioWorkletProcessor {
   private core: EngineCore;
-  private tick = 0;
-  private lastNotes = '';
+  private sent = -1;
 
   constructor(opts: { processorOptions?: { maxVoices?: number } }) {
     super();
@@ -18,11 +17,10 @@ class LcaEngine extends AudioWorkletProcessor {
 
   process(_in: Float32Array[][], out: Float32Array[][]): boolean {
     const [l, r] = out[0];
-    this.core.process(l, r ?? new Float32Array(l.length));
-    if (++this.tick % 2 === 0) {
-      const notes = this.core.activeNotes();
-      const k = notes.join(',');
-      if (k !== this.lastNotes) { this.lastNotes = k; this.port.postMessage({ t: 'notes', on: notes }); }
+    this.core.process(l, r);
+    if (this.core.notesVersion !== this.sent) {
+      this.sent = this.core.notesVersion;
+      this.port.postMessage({ t: 'notes', on: this.core.activeNotes() });
     }
     return true;
   }

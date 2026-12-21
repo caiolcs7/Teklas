@@ -25,6 +25,7 @@
   let needsTap = $state(true);
   let learning = $state(false);
   let credit = $state('');
+  let loadError = $state('');
   let engine: AudioEngine | null = null;
   const store = new PresetStore();
   let saveT = 0;
@@ -60,12 +61,23 @@
     try { wake = await (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<typeof wake> } }).wakeLock?.request('screen') ?? null; } catch { /* sem wake lock */ }
   }
 
+  async function loadPiano() {
+    if (!engine) return;
+    loadError = ''; progress = 0;
+    try {
+      const m = await loadInstrument(`${import.meta.env.BASE_URL}samples/salamander`, engine.ctx, pickQuality(),
+        (l, t) => (progress = l / t), (s) => engine!.loadSamples('salamander', s));
+      credit = m.credit;
+    } catch (e) {
+      loadError = e instanceof Error ? e.message : String(e);
+    }
+  }
+
   function panic() { engine?.panic(); notes = []; }
 
   function onMidi(d: Uint8Array) {
     engine?.sendMidi(d);
-    if (needsTap && engine && !engine.suspended) needsTap = false;
-    if (needsTap) activate();
+    if (engine?.suspended) activate();
     if (learning) {
       const ev = parseMidi(d);
       if (ev?.type === 'noteon') { learning = false; commit(addSplit(snap(), ev.note)); }
@@ -84,12 +96,14 @@
       engine.onNotes((n) => (notes = n));
       needsTap = engine.suspended;
       latency = engine.latencyMs();
+      // contexto suspenso a qualquer momento (ligação no Android, troca de saída de áudio) volta a pedir toque
+      engine.ctx.addEventListener('statechange', () => { needsTap = engine!.suspended; latency = engine!.latencyMs(); });
+      requestWake();
+      navigator.storage?.persist?.().catch(() => {});
       commit(await store.getLast());
       if (hasMidi) new MidiService(browserMidiAccess).start(onMidi, (s) => (midi = s), panic);
-      const m = await loadInstrument(`${import.meta.env.BASE_URL}samples/salamander`, engine.ctx, pickQuality(),
-        (l, t) => (progress = l / t), (s) => engine!.loadSamples('salamander', s));
-      credit = m.credit;
-    })();
+      await loadPiano();
+    })().catch((e) => (loadError = String(e?.message ?? e)));
     return () => { removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVis); };
   });
 </script>
@@ -105,7 +119,9 @@
       <i></i>{midi.connected ? midi.name : 'Conecte o teclado'}
     </span>
     <span class="meta" data-testid="latency">{latency ? `${latency.toFixed(1)} ms` : ''}</span>
-    {#if progress < 1}<span class="meta" data-testid="progress">Carregando piano {Math.round(progress * 100)}%</span>{/if}
+    {#if loadError}
+      <span class="err" role="alert">{loadError} <button type="button" class="btn" onclick={loadPiano}>Tentar de novo</button></span>
+    {:else if progress < 1}<span class="meta" data-testid="progress">Carregando piano {Math.round(progress * 100)}%</span>{/if}
   </header>
 
   <section class="head">
@@ -182,6 +198,7 @@
   .layers { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); align-content: start; }
   .add { min-height: 56px; border: 1px dashed var(--line); border-radius: 12px; background: none; color: var(--muted); font: 600 16px var(--display); }
   .kbd { background: #0a0a0b; border-radius: 12px; padding: 8px; border: 1px solid var(--line); }
+  .err { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--hot); font-weight: 600; }
   .credit { color: var(--muted); font-size: 13px; }
   .panic { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
     min-width: 132px; height: 64px; border-radius: 14px; border: 0; background: var(--hot); color: #fff;

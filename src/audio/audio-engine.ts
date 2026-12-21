@@ -17,10 +17,8 @@ export class AudioEngine {
     const node = new AudioWorkletNode(ctx, 'lca-engine', {
       numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { maxVoices },
     });
-    const lim = ctx.createDynamicsCompressor();
-    lim.threshold.value = -1; lim.knee.value = 0; lim.ratio.value = 20;
-    lim.attack.value = 0.001; lim.release.value = 0.1;
-    node.connect(lim).connect(ctx.destination);
+    // limiter de pico fica no worklet: o DynamicsCompressor nativo soma ~6 ms de look-ahead
+    node.connect(ctx.destination);
     return new AudioEngine(ctx, node);
   }
 

@@ -92,3 +92,48 @@ describe('EngineCore samples', () => {
     expect(e.sampleCount('salamander')).toBe(2);
   });
 });
+
+describe('EngineCore sem cortes secos', () => {
+  const twoLayers = () => { const p = defaultPreset(); p.layers.push({ ...p.layers[0], id: 1 }); return p; };
+  it('rajada de 20 roubos num bloco não corta voz seca', () => {
+    const e = new EngineCore(SR, 16);
+    e.message({ t: 'preset', p: twoLayers() });
+    e.message({ t: 'samples', instrument: 'salamander', s: dc() });
+    e.message({ t: 'midi', d: u(0xb0, 64, 127) });
+    for (let n = 40; n < 48; n++) e.message({ t: 'midi', d: u(0x90, n, 60) });
+    blocks(e, 2);
+    for (let n = 60; n < 70; n++) e.message({ t: 'midi', d: u(0x90, n, 60) });
+    blocks(e, 4);
+    expect(e.stats.hardStops).toBe(0);
+  });
+  it('pânico com 64 vozes soando não corta seco', () => {
+    const e = new EngineCore(SR, 64);
+    e.message({ t: 'preset', p: twoLayers() });
+    e.message({ t: 'samples', instrument: 'salamander', s: dc() });
+    e.message({ t: 'midi', d: u(0xb0, 64, 127) });
+    for (let n = 36; n < 68; n++) e.message({ t: 'midi', d: u(0x90, n, 60) });
+    blocks(e, 2);
+    e.message({ t: 'panic' });
+    blocks(e, 4);
+    expect(e.stats.hardStops).toBe(0);
+  });
+  it('versão das notas só muda com note-on, note-off ou pânico', () => {
+    const e = mk();
+    const v0 = e.notesVersion;
+    blocks(e, 3);
+    expect(e.notesVersion).toBe(v0);
+    e.message({ t: 'midi', d: u(0x90, 60, 100) });
+    expect(e.notesVersion).toBe(v0 + 1);
+    e.message({ t: 'midi', d: u(0x80, 60, 0) });
+    e.message({ t: 'panic' });
+    expect(e.notesVersion).toBe(v0 + 3);
+  });
+  it('saída nunca passa do teto de -1 dBFS', () => {
+    const e = new EngineCore(SR, 64);
+    e.message({ t: 'preset', p: defaultPreset() });
+    e.message({ t: 'samples', instrument: 'salamander', s: dc() });
+    for (let n = 50; n < 70; n++) e.message({ t: 'midi', d: u(0x90, n, 127) });
+    const L = blocks(e, 20);
+    expect(Math.max(...L.map(Math.abs))).toBeLessThanOrEqual(0.8913);
+  });
+});

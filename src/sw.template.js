@@ -1,7 +1,6 @@
 // Service Worker do LCA Stage. Versão e lista do shell são injetadas no build (vite.config.ts).
 const VERSION = '__VERSION__';
 const SHELL = `shell-${VERSION}`;
-const DATA = 'data-v1';
 const ASSETS = __ASSETS__;
 
 self.addEventListener('install', (e) => {
@@ -19,16 +18,12 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // Os .ogg ficam no IndexedDB (sample-loader); aqui não duplicamos.
   if (url.pathname.endsWith('.ogg')) return;
-  if (url.pathname.endsWith('manifest.json')) {
-    // rede primeiro (nova versão de samples), cache como reserva offline
-    e.respondWith(fetch(e.request).then((r) => {
-      const copy = r.clone(); caches.open(DATA).then((c) => c.put(url.pathname, copy)); return r;
-    }).catch(() => caches.match(url.pathname, { ignoreVary: true })));
-    return;
-  }
+  // manifest.json e .ogg: o carregador cuida do cache e do modo offline (IndexedDB)
+  if (url.pathname.endsWith('manifest.json')) return;
+  // navegação: cache primeiro (abre na hora mesmo com Wi-Fi ruim); o shell é versionado pelo próprio SW
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).catch(() => caches.match('./index.html', { ignoreSearch: true, ignoreVary: true })
-      .then((r) => r ?? caches.match('./', { ignoreVary: true }))));
+    e.respondWith(caches.match('./index.html', { ignoreVary: true })
+      .then((r) => r ?? fetch(e.request)));
     return;
   }
   e.respondWith(caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((r) => r ?? fetch(e.request)));

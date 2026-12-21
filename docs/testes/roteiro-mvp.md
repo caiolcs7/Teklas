@@ -5,7 +5,7 @@ Antes: teclado ligado e cabo USB conectado ao PC ou ao celular. Volume do sistem
 
 | # | Ação | Resultado esperado | Windows | Android |
 |---|---|---|---|---|
-| 1 | Abrir o app com o cabo já conectado | Status mostra o nome do teclado em até 2 s; tocar na tela ativa o som | | |
+| 1 | Abrir o app com o cabo já conectado | Status mostra o nome do teclado em até 2 s. No navegador, tocar na tela ativa o som; no app instalado o Chrome pode liberar o som direto | | |
 | 2 | Tocar uma escala de pianíssimo a fortíssimo | Dinâmica contínua, sem saltos bruscos de volume ou de timbre | | |
 | 3 | Acorde de 10 notas com o pedal pressionado, repetido várias vezes | Sem estalos nem cortes | | |
 | 4 | Pedal de sustain | Segura as notas e solta ao tirar o pé | | |

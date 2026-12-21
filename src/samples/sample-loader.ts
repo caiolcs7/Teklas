@@ -17,13 +17,15 @@ export function loadOrder(entries: ManifestEntry[]): ManifestEntry[] {
   return order.flatMap((v) => entries.filter((e) => e.velLow === v));
 }
 
+let dbp: Promise<IDBDatabase> | null = null;
+/** Uma conexão para a sessão inteira. */
 function openDb(): Promise<IDBDatabase> {
-  return new Promise((res, rej) => {
+  return (dbp ??= new Promise<IDBDatabase>((res, rej) => {
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
-  });
+  }).catch((e) => { dbp = null; throw e; }));
 }
 const tx = <T>(db: IDBDatabase, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) =>
   new Promise<T>((res, rej) => { const q = fn(db.transaction(STORE, mode).objectStore(STORE)); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -75,11 +77,39 @@ export function pickQuality(): Quality {
   return mem <= 4 ? 'leve' : 'alta';
 }
 
+const isManifest = (m: unknown): m is Manifest =>
+  !!m && typeof (m as Manifest).version === 'string' && !!(m as Manifest).sets?.alta;
+
+/**
+ * Manifest da rede com limite de tempo; guarda a última cópia válida no IndexedDB.
+ * Offline, rede lenta ou portal cativo (HTML com 200) caem na cópia guardada.
+ */
+export async function loadManifest(
+  url: string, get: (u: string) => Promise<Response> = (u) => fetch(u, { cache: 'no-cache' }), timeoutMs = 2000,
+): Promise<Manifest> {
+  const key = `manifest:${url}`;
+  try {
+    const r = await Promise.race([get(url), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), timeoutMs))]);
+    const m = r.ok ? await r.json() : null;
+    if (isManifest(m)) {
+      try { const db = await openDb(); await tx(db, 'readwrite', (s) => s.put(JSON.stringify(m), key)); } catch { /* sem cache */ }
+      return m;
+    }
+  } catch { /* cai na cópia guardada */ }
+  try {
+    const db = await openDb();
+    const raw = await tx<string | undefined>(db, 'readonly', (s) => s.get(key));
+    const m = raw ? JSON.parse(raw) : null;
+    if (isManifest(m)) return m;
+  } catch { /* sem cópia */ }
+  throw new Error('Não foi possível carregar o piano. Conecte-se à internet uma vez para baixar os sons.');
+}
+
 export async function loadInstrument(
   base: string, ctx: BaseAudioContext, quality: Quality,
   onProgress: (loaded: number, total: number) => void, onBatch: (s: SampleRef[]) => void,
 ): Promise<Manifest> {
-  const m: Manifest = await (await fetch(`${base}/manifest.json`, { cache: 'no-cache' })).json();
+  const m = await loadManifest(`${base}/manifest.json`);
   const get = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.arrayBuffer(); };
   await loadSet(m.sets[quality], (e) => cachedBytes(`${m.version}/${e.file}`, `${base}/${e.file}`, get),
     (b) => ctx.decodeAudioData(b), onProgress, onBatch, workerConvert());

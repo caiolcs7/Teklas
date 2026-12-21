@@ -4,6 +4,7 @@ import type { Preset } from '../core/types';
 import { pickSample, type SampleRef } from '../samples/manifest';
 import { SamplerVoice } from './sampler-voice';
 import { VoiceManager } from './voice-manager';
+import { Limiter } from './limiter';
 
 export type EngineMsg =
   | { t: 'midi'; d: Uint8Array }
@@ -12,7 +13,8 @@ export type EngineMsg =
   | { t: 'panic' };
 
 const VELTRACK = 0.73;
-const FADE_SLOTS = 16;
+/** -6 dB de folga no master: acorde cheio com pedal não vive no limiter. */
+const HEADROOM = 0.5;
 
 /** Tempo de release do abafador: graves mais longos; acima de F6 (89) o piano não tem abafador. */
 export function releaseFor(note: number): number {
@@ -31,11 +33,17 @@ export class EngineCore {
   /** nota física → chaves de voz que ela abriu (sobrevive a troca de preset e transpose) */
   private held = new Map<number, string[]>();
   private clock = 0;
+  private limiter: Limiter;
+  /** muda só quando o conjunto de notas pressionadas muda */
+  notesVersion = 0;
+  readonly stats = { hardStops: 0 };
 
   constructor(private sampleRate: number, maxVoices: number) {
     this.vm = new VoiceManager(maxVoices);
     this.voices = Array.from({ length: maxVoices }, () => new SamplerVoice());
-    for (let i = 0; i < FADE_SLOTS; i++) this.spare.push(new SamplerVoice());
+    // pool de fade pré-alocado: cobre um pânico com todas as vozes mais uma rajada de roubos
+    for (let i = 0; i < maxVoices * 2; i++) this.spare.push(new SamplerVoice());
+    this.limiter = new Limiter(sampleRate);
   }
 
   message(m: EngineMsg): void {
@@ -75,17 +83,19 @@ export class EngineCore {
       this.releaseVoices(r.released);
       if (r.stolen !== null) this.toFade(r.stolen);
       const s = pickSample(set, t.note, t.velocity);
-      const gain = sfzVelGain(t.velocity, VELTRACK) * layer.volume * p.masterVolume;
+      const gain = sfzVelGain(t.velocity, VELTRACK) * layer.volume * p.masterVolume * HEADROOM;
       this.voices[r.voice].start(s, t.note, gain, layer.pan, this.sampleRate);
       keys.push(key);
     }
     this.held.set(phys, keys);
+    this.notesVersion++;
   }
 
   private noteOff(phys: number): void {
     const keys = this.held.get(phys);
     if (!keys) return;
     this.held.delete(phys);
+    this.notesVersion++;
     for (const k of keys) this.releaseVoices(this.vm.noteOff(k));
   }
 
@@ -97,8 +107,13 @@ export class EngineCore {
   private toFade(v: number): void {
     const old = this.voices[v];
     if (!old.active) return;
-    const fresh = this.spare.pop();
-    if (!fresh) { old.stop(); return; }
+    let fresh = this.spare.pop();
+    if (!fresh) {
+      // reserva: recicla a voz em fade mais adiantada (já quase em silêncio)
+      fresh = this.fading.shift();
+      if (!fresh) { old.stop(); this.stats.hardStops++; return; }
+      fresh.stop(); this.stats.hardStops++;
+    }
     old.steal();
     this.fading.push(old);
     this.voices[v] = fresh;
@@ -106,6 +121,7 @@ export class EngineCore {
 
   private panic(): void {
     this.held.clear();
+    this.notesVersion++;
     for (const v of this.vm.allNotesOff()) this.toFade(v);
     for (let v = 0; v < this.voices.length; v++) { this.voices[v].stop(); this.vm.markFree(v); }
   }
@@ -116,9 +132,11 @@ export class EngineCore {
       const voice = this.voices[v];
       if (voice.active && !voice.render(outL, outR)) this.vm.markFree(v);
     }
-    for (let i = this.fading.length - 1; i >= 0; i--) {
-      const f = this.fading[i];
-      if (!f.render(outL, outR)) { this.fading.splice(i, 1); this.spare.push(f); }
+    const fd = this.fading;
+    for (let i = fd.length - 1; i >= 0; i--) {
+      const f = fd[i];
+      if (!f.render(outL, outR)) { fd[i] = fd[fd.length - 1]; fd.pop(); this.spare.push(f); }
     }
+    this.limiter.process(outL, outR);
   }
 }
