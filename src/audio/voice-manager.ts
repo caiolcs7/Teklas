@@ -63,8 +63,8 @@ export class VoiceManager {
 
   allNotesOff(): number[] {
     const out: number[] = [];
+    // o pedal continua no estado físico: notas novas depois do pânico seguem o pé
     for (let i = 0; i < this.maxVoices; i++) if (this.st[i] !== 'free') { this.st[i] = 'release'; out.push(i); }
-    this.sustain = false;
     return out;
   }
 }

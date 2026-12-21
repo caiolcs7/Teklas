@@ -5,16 +5,28 @@ import { pickSample, type SampleRef } from '../samples/manifest';
 import { SamplerVoice } from './sampler-voice';
 import { VoiceManager } from './voice-manager';
 import { Limiter } from './limiter';
+import { Bus } from './bus';
 
 export type EngineMsg =
-  | { t: 'midi'; d: Uint8Array }
+  | { t: 'midi'; d: Uint8Array; at?: number }
   | { t: 'preset'; p: Preset }
   | { t: 'samples'; instrument: string; s: SampleRef[]; append?: boolean }
+  | { t: 'tail'; id: string; data: Int16Array[] }
+  | { t: 'timing'; precise: boolean }
+  | { t: 'ping'; id: number }
   | { t: 'panic' };
+
+export type EngineOut =
+  | { t: 'need'; id: string }
+  | { t: 'dropped'; id: string }
+  | { t: 'pong'; id: number };
 
 const VELTRACK = 0.73;
 /** -6 dB de folga no master: acorde cheio com pedal não vive no limiter. */
 const HEADROOM = 0.5;
+const RELEASE_LEVEL = 0.9;
+const PEDAL_LEVEL = 0.45;
+const FX_VOICES = 24;
 
 /** Tempo de release do abafador: graves mais longos; acima de F6 (89) o piano não tem abafador. */
 export function releaseFor(note: number): number {
@@ -26,36 +38,100 @@ export function releaseFor(note: number): number {
 export class EngineCore {
   private preset: Preset | null = null;
   private samples = new Map<string, SampleRef[]>();
+  private byId = new Map<string, SampleRef>();
   private vm: VoiceManager;
   private voices: SamplerVoice[];
   private fading: SamplerVoice[] = [];
   private spare: SamplerVoice[] = [];
-  /** nota física → chaves de voz que ela abriu (sobrevive a troca de preset e transpose) */
+  private fx: SamplerVoice[] = [];
+  private fxNext = 0;
+  private fxBus = new Bus();
+  /** ganho por camada do preset atual; um preset novo ganha buses novos e as notas antigas ficam nos seus */
+  private buses = new Map<number, Bus>();
+  private busK: number;
   private held = new Map<number, string[]>();
   private clock = 0;
   private limiter: Limiter;
-  /** muda só quando o conjunto de notas pressionadas muda */
+  private outbox: EngineOut[] = [];
+  private need = (id: string) => this.outbox.push({ t: 'need', id });
+  private lru = new Map<string, number>(); // id → frames
+  private tailFrames = 0;
+  private precise = false;
+  private queue: { d: Uint8Array; at: number }[] = [];
+  private blockTime = 0;
+  private pedal = false;
   notesVersion = 0;
-  readonly stats = { hardStops: 0 };
+  readonly stats = { hardStops: 0, releaseHits: 0, pedalHits: 0, tailMiss: 0 };
 
-  constructor(private sampleRate: number, maxVoices: number) {
+  constructor(private sampleRate: number, maxVoices: number, private tailBudget = sampleRate * 60 * 15) {
     this.vm = new VoiceManager(maxVoices);
     this.voices = Array.from({ length: maxVoices }, () => new SamplerVoice());
-    // pool de fade pré-alocado: cobre um pânico com todas as vozes mais uma rajada de roubos
     for (let i = 0; i < maxVoices * 2; i++) this.spare.push(new SamplerVoice());
+    for (let i = 0; i < FX_VOICES; i++) this.fx.push(new SamplerVoice());
     this.limiter = new Limiter(sampleRate);
+    this.busK = 1 - Math.exp(-128 / (0.015 * sampleRate));
   }
 
   message(m: EngineMsg): void {
-    if (m.t === 'preset') this.preset = m.p;
-    else if (m.t === 'samples') this.samples.set(m.instrument, m.append ? [...(this.samples.get(m.instrument) ?? []), ...m.s] : m.s);
-    else if (m.t === 'panic') this.panic();
-    else this.midi(m.d);
+    switch (m.t) {
+      case 'preset': this.setPreset(m.p); break;
+      case 'samples': this.addSamples(m.instrument, m.s, m.append); break;
+      case 'tail': this.addTail(m.id, m.data); break;
+      case 'timing': this.precise = m.precise; break;
+      case 'ping': this.outbox.push({ t: 'pong', id: m.id }); break;
+      case 'panic': this.panic(); break;
+      case 'midi':
+        if (this.precise && m.at !== undefined) this.queue.push({ d: m.d, at: m.at });
+        else this.midi(m.d);
+    }
   }
 
+  /** início do próximo bloco em segundos de AudioContext (o worklet passa currentTime) */
+  setTime(t: number): void { this.blockTime = t; }
+  drain(): EngineOut[] { const o = this.outbox; this.outbox = []; return o; }
   sampleCount(instrument: string): number { return this.samples.get(instrument)?.length ?? 0; }
-
   activeNotes(): number[] { return [...this.held.keys()].sort((a, b) => a - b); }
+
+  private setPreset(p: Preset): void {
+    const same = this.preset?.id === p.id;
+    if (!same) this.buses = new Map();
+    for (const l of p.layers) {
+      let b = this.buses.get(l.id);
+      const fresh = !b;
+      if (!b) { b = new Bus(); this.buses.set(l.id, b); }
+      b.set(l.volume * p.masterVolume * HEADROOM, l.pan);
+      if (fresh) b.snap();
+    }
+    this.fxBus.set(p.masterVolume * HEADROOM, 0); this.fxBus.snap();
+    this.preset = p;
+  }
+
+  private addSamples(inst: string, s: SampleRef[], append?: boolean): void {
+    this.samples.set(inst, append ? [...(this.samples.get(inst) ?? []), ...s] : s);
+    for (const x of s) this.byId.set(x.id, x);
+  }
+
+  private addTail(id: string, data: Int16Array[]): void {
+    const s = this.byId.get(id);
+    if (!s) return;
+    s.tail = data; s.tailPending = false;
+    const frames = data[0].length;
+    this.lru.delete(id); this.lru.set(id, frames); this.tailFrames += frames;
+    if (this.tailFrames <= this.tailBudget) return;
+    for (const [k, f] of this.lru) {
+      if (this.tailFrames <= this.tailBudget) break;
+      if (k === id || this.inUse(k)) continue;
+      const x = this.byId.get(k)!;
+      x.tail = null; this.lru.delete(k); this.tailFrames -= f;
+      this.outbox.push({ t: 'dropped', id: k });
+    }
+  }
+
+  private inUse(id: string): boolean {
+    for (const v of this.voices) if (v.s?.id === id) return true;
+    for (const v of this.fading) if (v.s?.id === id) return true;
+    return false;
+  }
 
   private midi(d: Uint8Array): void {
     const ev = parseMidi(d);
@@ -63,11 +139,19 @@ export class EngineCore {
     if (ev.type === 'noteon') this.noteOn(ev.note, ev.vel);
     else if (ev.type === 'noteoff') this.noteOff(ev.note);
     else if (ev.type === 'cc') {
-      if (ev.cc === 64) this.releaseVoices(this.vm.setSustain(ev.value >= 64));
+      if (ev.cc === 64) this.sustain(ev.value >= 64);
       else if (ev.cc === 120 || ev.cc === 123) this.panic();
-      else if (ev.cc === 121) this.releaseVoices(this.vm.setSustain(false));
+      else if (ev.cc === 121) this.sustain(false);
     }
   }
+
+  private sustain(on: boolean): void {
+    if (on !== this.pedal) this.fxHit(`${this.instrumentOf(0)}:pedal`, on ? 'D' : 'U', PEDAL_LEVEL);
+    this.pedal = on;
+    this.releaseVoices(this.vm.setSustain(on), true);
+  }
+
+  private instrumentOf(layerIdx: number): string { return this.preset?.layers[layerIdx]?.instrument ?? 'salamander'; }
 
   private noteOn(phys: number, vel: number): void {
     const p = this.preset;
@@ -80,11 +164,13 @@ export class EngineCore {
       if (!set?.length) continue;
       const key = `${t.layerId}:${t.note}:${phys}`;
       const r = this.vm.noteOn(key, this.clock++);
-      this.releaseVoices(r.released);
+      this.releaseVoices(r.released, false);
       if (r.stolen !== null) this.toFade(r.stolen);
       const s = pickSample(set, t.note, t.velocity);
-      const gain = sfzVelGain(t.velocity, VELTRACK) * layer.volume * p.masterVolume * HEADROOM;
-      this.voices[r.voice].start(s, t.note, gain, layer.pan, this.sampleRate);
+      const v = this.voices[r.voice];
+      v.start(s, t.note, sfzVelGain(t.velocity, VELTRACK), this.buses.get(layer.id)!, this.sampleRate, this.need);
+      v.vel = t.velocity; v.layerId = layer.id;
+      if (s.tail) { const f = this.lru.get(s.id)!; this.lru.delete(s.id); this.lru.set(s.id, f); }
       keys.push(key);
     }
     this.held.set(phys, keys);
@@ -96,47 +182,101 @@ export class EngineCore {
     if (!keys) return;
     this.held.delete(phys);
     this.notesVersion++;
-    for (const k of keys) this.releaseVoices(this.vm.noteOff(k));
+    for (const k of keys) this.releaseVoices(this.vm.noteOff(k), true);
   }
 
-  private releaseVoices(vs: number[]): void {
-    for (const v of vs) { const voice = this.voices[v]; voice.release(releaseFor(voice.note)); }
+  /** abafa as vozes; `noise` dispara o som de soltura da tecla (o abafador caindo) */
+  private releaseVoices(vs: number[], noise: boolean): void {
+    for (const v of vs) {
+      const voice = this.voices[v];
+      if (!voice.s) continue;
+      if (noise && voice.note < 89) {
+        const inst = this.preset?.layers.find((l) => l.id === voice.layerId)?.instrument ?? 'salamander';
+        this.fxHit(`${inst}:rel`, voice.note, RELEASE_LEVEL * (voice.vel / 127) ** 2, this.buses.get(voice.layerId));
+      }
+      voice.release(releaseFor(voice.note));
+    }
   }
 
-  /** Move a voz roubada para um slot de fade e põe um objeto livre no lugar. */
-  private toFade(v: number): void {
-    const old = this.voices[v];
-    if (!old.active) return;
+  /** voz de efeito (soltura, pedal): `which` é nota (soltura) ou 'D'/'U' (pedal) */
+  private fxHit(inst: string, which: number | 'D' | 'U', gain: number, bus?: Bus): void {
+    const set = this.samples.get(inst);
+    if (!set?.length || gain <= 0) return;
+    let s: SampleRef | undefined;
+    if (typeof which === 'number') { s = pickSample(set, which, 64); if (Math.abs(s.root - which) > 1) return; }
+    else { const c = set.filter((x) => x.id.startsWith(`pedal${which}`)); s = c[this.clock++ % Math.max(1, c.length)]; }
+    if (!s) return;
+    const v = this.fx[this.fxNext];
+    if (v.active) { this.fx[this.fxNext] = this.takeFade(v) ?? v; }
+    const fresh = this.fx[this.fxNext];
+    fresh.start(s, s.root, gain, bus ?? this.fxBus, this.sampleRate);
+    this.fxNext = (this.fxNext + 1) % FX_VOICES;
+    if (typeof which === 'number') this.stats.releaseHits++; else this.stats.pedalHits++;
+  }
+
+  /** manda `old` para o fade e devolve um objeto livre para o lugar dele */
+  private takeFade(old: SamplerVoice): SamplerVoice | null {
     let fresh = this.spare.pop();
     if (!fresh) {
-      // reserva: recicla a voz em fade mais adiantada (já quase em silêncio)
       fresh = this.fading.shift();
-      if (!fresh) { old.stop(); this.stats.hardStops++; return; }
+      if (!fresh) { old.stop(); this.stats.hardStops++; return null; }
       fresh.stop(); this.stats.hardStops++;
     }
     old.steal();
     this.fading.push(old);
-    this.voices[v] = fresh;
+    return fresh;
+  }
+
+  private toFade(v: number): void {
+    const old = this.voices[v];
+    if (!old.active) return;
+    const fresh = this.takeFade(old);
+    if (fresh) this.voices[v] = fresh;
   }
 
   private panic(): void {
     this.held.clear();
+    this.queue.length = 0;
     this.notesVersion++;
     for (const v of this.vm.allNotesOff()) this.toFade(v);
     for (let v = 0; v < this.voices.length; v++) { this.voices[v].stop(); this.vm.markFree(v); }
+    for (let i = 0; i < FX_VOICES; i++) if (this.fx[i].active) { const f = this.takeFade(this.fx[i]); if (f) this.fx[i] = f; }
   }
 
   process(outL: Float32Array, outR: Float32Array): void {
     outL.fill(0); outR.fill(0);
+    for (const b of this.buses.values()) b.step(this.busK);
+    const n = outL.length;
+    if (!this.queue.length) { this.renderAll(outL, outR, 0, n); }
+    else {
+      // tempo preciso: cada evento no seu frame, com 1 bloco de atraso fixo
+      let from = 0;
+      this.queue.sort((a, b) => a.at - b.at);
+      while (this.queue.length) {
+        const f = Math.round((this.queue[0].at + n / this.sampleRate - this.blockTime) * this.sampleRate);
+        if (f >= n) break;
+        const at = Math.max(from, Math.min(n, f));
+        if (at > from) { this.renderAll(outL, outR, from, at); from = at; }
+        this.midi(this.queue.shift()!.d);
+      }
+      if (from < n) this.renderAll(outL, outR, from, n);
+    }
+    this.limiter.process(outL, outR);
+  }
+
+  private renderAll(outL: Float32Array, outR: Float32Array, from: number, to: number): void {
     for (let v = 0; v < this.voices.length; v++) {
       const voice = this.voices[v];
-      if (voice.active && !voice.render(outL, outR)) this.vm.markFree(v);
+      if (voice.active && !voice.render(outL, outR, from, to)) {
+        if (voice.tailMiss) this.stats.tailMiss++;
+        this.vm.markFree(v);
+      }
     }
+    for (const v of this.fx) if (v.active) v.render(outL, outR, from, to);
     const fd = this.fading;
     for (let i = fd.length - 1; i >= 0; i--) {
       const f = fd[i];
-      if (!f.render(outL, outR)) { fd[i] = fd[fd.length - 1]; fd.pop(); this.spare.push(f); }
+      if (!f.render(outL, outR, from, to)) { fd[i] = fd[fd.length - 1]; fd.pop(); this.spare.push(f); }
     }
-    this.limiter.process(outL, outR);
   }
 }

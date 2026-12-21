@@ -1,35 +1,75 @@
 import type { Preset } from '../core/types';
-import type { SampleRef } from '../samples/manifest';
+import type { SampleRef, Quality } from '../samples/manifest';
 import workletUrl from './engine.worklet.ts?worker&url';
+
+export type EngineOptions = { lowLatency: boolean; quality: Quality };
 
 /** Wrapper na thread principal: só repassa mensagens ao worklet. */
 export class AudioEngine {
   private notesCb: (n: number[]) => void = () => {};
+  needCb: (id: string) => void = () => {};
+  /** tempo de ida do MIDI até o worklet processar (ms), média móvel */
+  midiMs = 0;
+  private pings = new Map<number, number>();
+  private pingId = 0;
 
   private constructor(readonly ctx: AudioContext, private node: AudioWorkletNode) {
-    node.port.onmessage = (e) => { if (e.data?.t === 'notes') this.notesCb(e.data.on); };
+    node.port.onmessage = (e) => {
+      const m = e.data;
+      if (m.t === 'notes') this.notesCb(m.on);
+      else if (m.t === 'need') this.needCb(m.id);
+      else if (m.t === 'pong') {
+        const t0 = this.pings.get(m.id);
+        this.pings.delete(m.id);
+        // ida ≈ metade da volta; a volta inclui esperar o próximo bloco
+        if (t0 !== undefined) { const one = (performance.now() - t0) / 2; this.midiMs = this.midiMs ? this.midiMs * 0.8 + one * 0.2 : one; }
+      }
+    };
   }
 
-  static async create(): Promise<AudioEngine> {
-    const ctx = new AudioContext({ latencyHint: 'interactive' });
+  static async create(o: EngineOptions): Promise<AudioEngine> {
+    // latencyHint 0 pede o menor buffer que o aparelho aceita
+    const ctx = new AudioContext({ latencyHint: o.lowLatency ? 0 : 'interactive' });
     await ctx.audioWorklet.addModule(workletUrl);
-    const maxVoices = (navigator.hardwareConcurrency ?? 8) <= 4 ? 32 : 64;
-    const node = new AudioWorkletNode(ctx, 'lca-engine', {
-      numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { maxVoices },
+    const maxVoices = (navigator.hardwareConcurrency ?? 8) <= 4 ? 48 : 96;
+    // orçamento de caudas na memória: ~160 MB (alta) ou ~64 MB (leve) em Int16 estéreo
+    const tailBudget = ((o.quality === 'alta' ? 160 : 64) * 1024 * 1024) / 4;
+    const node = new AudioWorkletNode(ctx, 'teklas-engine', {
+      numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { maxVoices, tailBudget },
     });
-    // limiter de pico fica no worklet: o DynamicsCompressor nativo soma ~6 ms de look-ahead
     node.connect(ctx.destination);
-    return new AudioEngine(ctx, node);
+    const e = new AudioEngine(ctx, node);
+    setInterval(() => e.ping(), 2000);
+    return e;
+  }
+
+  private ping(): void {
+    if (this.suspended) return;
+    const id = ++this.pingId;
+    this.pings.set(id, performance.now());
+    this.node.port.postMessage({ t: 'ping', id });
   }
 
   get suspended(): boolean { return this.ctx.state !== 'running'; }
   resume(): Promise<void> { return this.ctx.resume(); }
-  sendMidi(d: Uint8Array): void { this.node.port.postMessage({ t: 'midi', d }); }
+
+  /** `ts`: horário do evento MIDI (performance.now) para o modo de tempo preciso */
+  sendMidi(d: Uint8Array, ts?: number): void {
+    let at: number | undefined;
+    if (ts !== undefined && this.precise) {
+      const o = this.ctx.getOutputTimestamp();
+      at = (o.contextTime ?? 0) + (ts - (o.performanceTime ?? 0)) / 1000 + (this.ctx.outputLatency ?? 0);
+    }
+    this.node.port.postMessage({ t: 'midi', d, at });
+  }
+  private precise = false;
+  setPrecise(on: boolean): void { this.precise = on; this.node.port.postMessage({ t: 'timing', precise: on }); }
   setPreset(p: Preset): void { this.node.port.postMessage({ t: 'preset', p }); }
   loadSamples(instrument: string, s: SampleRef[], append = true): void {
-    this.node.port.postMessage({ t: 'samples', instrument, s, append }, s.flatMap((x) => x.data.map((d) => d.buffer)));
+    this.node.port.postMessage({ t: 'samples', instrument, s, append }, s.flatMap((x) => x.head.map((d) => d.buffer)));
   }
+  sendTail(id: string, data: Int16Array[]): void { this.node.port.postMessage({ t: 'tail', id, data }, data.map((d) => d.buffer)); }
   panic(): void { this.node.port.postMessage({ t: 'panic' }); }
-  latencyMs(): number { return ((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000; }
+  outputMs(): number { return ((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000; }
   onNotes(cb: (n: number[]) => void): void { this.notesCb = cb; }
 }

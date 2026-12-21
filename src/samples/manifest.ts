@@ -1,16 +1,39 @@
+/**
+ * Um sample na linha do tempo completa. A cabeça (início) fica sempre na memória;
+ * a cauda chega sob demanda. Entre tailStart e headFrames as duas se sobrepõem (crossfade).
+ */
 export type SampleRef = {
   id: string;
   root: number;
   velLow: number;
   velHigh: number;
-  data: Int16Array[]; // [L, R]
-  rate: number;
   tune?: number; // cents
+  rate: number;
+  head: Int16Array[]; // [L, R]
+  headFrames: number;
+  tailStart: number;
+  totalFrames: number;
+  tail?: Int16Array[] | null;
+  tailPending?: boolean;
 };
 
-export type ManifestEntry = { id: string; file: string; root: number; velLow: number; velHigh: number; tune: number };
+export type ManifestEntry = {
+  id: string; root: number; velLow: number; velHigh: number; tune: number;
+  head: string; tail: string | null; headFrames: number; tailStart: number; totalFrames: number;
+};
+export type Extra = { id: string; file: string; root: number };
 export type Quality = 'alta' | 'leve';
-export type Manifest = { version: string; instrument: string; credit: string; sets: Record<Quality, ManifestEntry[]> };
+export type Manifest = {
+  version: string; instrument: string; credit: string;
+  sets: Record<Quality, ManifestEntry[]>;
+  release: Extra[]; pedal: Extra[];
+};
+
+/** Sample inteiro na memória (sem cauda). */
+export function staticSample(id: string, root: number, data: Int16Array[], rate: number): SampleRef {
+  const n = data[0]?.length ?? 0;
+  return { id, root, velLow: 1, velHigh: 127, rate, head: data, headFrames: n, tailStart: n, totalFrames: n, tail: null };
+}
 
 /** Camada de velocity que contém `vel` (ou a mais próxima) e, nela, a raiz mais próxima da nota. */
 export function pickSample(samples: SampleRef[], note: number, vel: number): SampleRef {

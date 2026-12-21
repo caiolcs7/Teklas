@@ -10,7 +10,7 @@ export class MidiService {
   constructor(private access: () => Promise<MIDIAccess>) {}
 
   async start(
-    onData: (d: Uint8Array) => void,
+    onData: (d: Uint8Array, ts: number) => void,
     onStatus: (s: MidiStatus) => void,
     onDisconnect: () => void,
   ): Promise<void> {
@@ -26,7 +26,7 @@ export class MidiService {
       if (inp.state === 'disconnected' || this.bound.has(inp.id)) return;
       this.bound.add(inp.id);
       this.names.set(inp.id, inp.name ?? 'Teclado MIDI');
-      inp.onmidimessage = (e) => { if (e.data) onData(e.data); };
+      inp.onmidimessage = (e) => { if (e.data) onData(e.data, e.timeStamp); };
     };
 
     acc.inputs.forEach(bind);

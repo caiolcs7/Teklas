@@ -21,10 +21,16 @@ function req<T>(db: IDBDatabase, store: string, mode: IDBTransactionMode, fn: (s
 /** Presets em IndexedDB. Falhas de armazenamento nunca derrubam o palco: caem no preset padrão. */
 export class PresetStore {
   private open: Open;
-  constructor(name = 'lca-stage', open?: Open) { this.open = open ?? openNamed(name); }
+  private db: Promise<IDBDatabase> | null = null;
+  constructor(name = 'teklas', open?: Open) { this.open = open ?? openNamed(name); }
+
+  /** uma conexão para a sessão; se falhar, a próxima operação tenta de novo */
+  private conn(): Promise<IDBDatabase> {
+    return (this.db ??= this.open().catch((e) => { this.db = null; throw e; }));
+  }
 
   private async safe<T>(fn: (db: IDBDatabase) => Promise<T>, fallback: T): Promise<T> {
-    try { return await fn(await this.open()); } catch { return fallback; }
+    try { return await fn(await this.conn()); } catch { return fallback; }
   }
 
   list(): Promise<Preset[]> {

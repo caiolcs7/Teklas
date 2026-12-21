@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { EngineCore } from '../../src/audio/engine-core';
 import { defaultPreset } from '../../src/core/preset';
-import type { SampleRef } from '../../src/samples/manifest';
+import { staticSample, type SampleRef } from '../../src/samples/manifest';
 
 const SR = 48000;
 const dc = (): SampleRef[] => {
   const d = new Int16Array(SR * 4).fill(16384);
-  return [{ id: 'dc', root: 60, velLow: 1, velHigh: 127, data: [d, d], rate: SR }];
+  return [staticSample('dc', 60, [d, d], SR)];
 };
 const u = (...b: number[]) => new Uint8Array(b);
 const mk = () => {
@@ -135,5 +135,92 @@ describe('EngineCore sem cortes secos', () => {
     for (let n = 50; n < 70; n++) e.message({ t: 'midi', d: u(0x90, n, 127) });
     const L = blocks(e, 20);
     expect(Math.max(...L.map(Math.abs))).toBeLessThanOrEqual(0.8913);
+  });
+});
+
+describe('EngineCore palco', () => {
+  const level = (e: EngineCore) => { const L = blocks(e, 1); return L[127]; };
+  it('fader do mesmo preset muda nota soando, suave', () => {
+    const e = mk();
+    e.message({ t: 'midi', d: u(0x90, 60, 100) });
+    const a = level(e); blocks(e, 2);
+    const p = defaultPreset(); p.layers[0].volume = 0.4;
+    e.message({ t: 'preset', p });
+    const L = blocks(e, 40);
+    expect(L.at(-1)! / a).toBeCloseTo(0.5, 2);
+    expect(maxDiff(L)).toBeLessThan(0.01);
+  });
+  it('trocar de preset não mexe nas notas que já soam', () => {
+    const e = mk();
+    e.message({ t: 'midi', d: u(0x90, 60, 100) });
+    const a = level(e);
+    const p = defaultPreset(); p.id = 'outro'; p.layers[0].volume = 0.2;
+    e.message({ t: 'preset', p });
+    blocks(e, 20);
+    expect(level(e)).toBeCloseTo(a, 4);
+  });
+  it('troca de preset não gera trabalho pesado: < 2 ms', () => {
+    const e = mk();
+    for (let n = 40; n < 60; n++) e.message({ t: 'midi', d: u(0x90, n, 90) });
+    const t0 = performance.now();
+    for (let i = 0; i < 50; i++) { const p = defaultPreset(); p.id = `p${i}`; e.message({ t: 'preset', p }); }
+    expect((performance.now() - t0) / 50).toBeLessThan(2);
+  });
+  it('pânico mantém o estado físico do pedal', () => {
+    const e = mk();
+    e.message({ t: 'midi', d: u(0xb0, 64, 127) });
+    e.message({ t: 'panic' });
+    e.message({ t: 'midi', d: u(0x90, 60, 100) });
+    e.message({ t: 'midi', d: u(0x80, 60, 0) });
+    blocks(e, 40);
+    expect(level(e)).toBeGreaterThan(0.05);
+  });
+  it('som de soltura da tecla toca no note-off', () => {
+    const e = mk();
+    const d = new Int16Array(SR).fill(8000);
+    e.message({ t: 'samples', instrument: 'salamander:rel', s: [staticSample('rel60', 60, [d, d], SR)] });
+    e.message({ t: 'midi', d: u(0x90, 60, 100) }); blocks(e, 2);
+    expect(e.stats.releaseHits).toBe(0);
+    e.message({ t: 'midi', d: u(0x80, 60, 0) });
+    blocks(e, 1);
+    expect(e.stats.releaseHits).toBe(1);
+  });
+  it('pedido de cauda sai pela caixa de saída e a cauda chega', () => {
+    const e = mk();
+    const h = new Int16Array(4800).fill(16384);
+    const s = { ...staticSample('h1', 60, [h, h], SR), headFrames: 4800, tailStart: 4320, totalFrames: 48000 };
+    e.message({ t: 'samples', instrument: 'salamander', s: [s] });
+    e.message({ t: 'midi', d: u(0x90, 60, 100) });
+    expect(e.drain()).toContainEqual({ t: 'need', id: 'h1' });
+    const tl = new Int16Array(48000 - 4320).fill(16384);
+    e.message({ t: 'tail', id: 'h1', data: [tl, tl] });
+    const L = blocks(e, 100);
+    expect(L.at(-1)!).toBeGreaterThan(0.05);
+  });
+  it('orçamento de caudas descarta a menos usada que não está tocando', () => {
+    const e = new EngineCore(SR, 8, 10000);
+    const mkS = (id: string, root: number) => { const h = new Int16Array(100); return { ...staticSample(id, root, [h, h], SR), headFrames: 100, tailStart: 90, totalFrames: 6000 }; };
+    e.message({ t: 'preset', p: defaultPreset() });
+    e.message({ t: 'samples', instrument: 'salamander', s: [mkS('a', 40), mkS('b', 60)] });
+    const t = () => { const x = new Int16Array(5910); return [x, x]; };
+    e.message({ t: 'tail', id: 'a', data: t() });
+    e.message({ t: 'tail', id: 'b', data: t() });
+    expect(e.drain()).toContainEqual({ t: 'dropped', id: 'a' });
+  });
+  it('tempo preciso posiciona a nota dentro do bloco', () => {
+    const e = mk();
+    e.message({ t: 'timing', precise: true });
+    // bloco começa em t=0; nota em t = 64 amostras; com +1 bloco de atraso cai no próximo bloco, frame 64
+    e.message({ t: 'midi', d: u(0x90, 60, 100), at: 64 / SR });
+    e.setTime(0); const b0 = blocks(e, 1);
+    e.setTime(128 / SR); const b1 = blocks(e, 1);
+    expect(Math.max(...b0.map(Math.abs))).toBe(0);
+    expect(b1.findIndex((x) => Math.abs(x) > 0)).toBe(64);
+  });
+  it('sem tempo preciso a nota soa no bloco seguinte, no início', () => {
+    const e = mk();
+    e.message({ t: 'midi', d: u(0x90, 60, 100), at: 64 / SR });
+    e.setTime(0);
+    expect(blocks(e, 1).findIndex((x) => Math.abs(x) > 0)).toBe(0);
   });
 });

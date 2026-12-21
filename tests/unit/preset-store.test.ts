@@ -33,3 +33,19 @@ describe('PresetStore', () => {
     expect((await s.getLast()).layers[0].octave).toBe(3);
   });
 });
+
+describe('PresetStore conexão', () => {
+  it('abre o banco uma vez só', async () => {
+    let opens = 0;
+    const real = indexedDB;
+    const open = () => new Promise<IDBDatabase>((res, rej) => {
+      opens++;
+      const r = real.open('t6', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('presets', { keyPath: 'id' }); r.result.createObjectStore('meta'); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    const s = new PresetStore('t6', open);
+    await s.save(defaultPreset()); await s.setLast('default'); await s.list(); await s.getLast();
+    expect(opens).toBe(1);
+  });
+});
