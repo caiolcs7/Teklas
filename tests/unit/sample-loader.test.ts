@@ -21,7 +21,8 @@ describe('sample-loader', () => {
   });
   it('toInt16 limita e converte', () => {
     const r = toInt16(new Float32Array([0, 1, -1, 2, 0.5]));
-    expect(r[1]).toBe(32767); expect(r[2]).toBe(-32768); expect(r[3]).toBe(32767);
+    // dither TPDF: ±1 LSB permitido; nunca estoura a faixa
+    expect(r[1]).toBeGreaterThanOrEqual(32766); expect(r[2]).toBeLessThanOrEqual(-32767); expect(r[3]).toBe(32767);
     expect(Math.abs(r[4] - 16384)).toBeLessThanOrEqual(1);
   });
   it('progresso chega ao total e entrega lotes por camada', async () => {
