@@ -6,7 +6,7 @@ import { pickSample, staticSample, type SampleRef } from '../../src/samples/mani
 const SR = 48000;
 const i16 = (fn: (i: number) => number, len: number) => {
   const d = new Int16Array(len);
-  for (let i = 0; i < len; i++) d[i] = Math.round(fn(i) * 32767);
+  for (let i = 0; i < len; i++) d[i] = Math.round(fn(i) * 32767 * 0.9); // mesma escala do toInt16
   return d;
 };
 const mk = (fn: (i: number) => number, len: number, root = 69): SampleRef => {
@@ -106,5 +106,24 @@ describe('streaming cabeça + cauda', () => {
     const { L, alive } = run(v, 20);
     expect(alive).toBe(false);
     expect(maxDiff(L.slice(1))).toBeLessThan(0.05);
+  });
+});
+
+describe('cauda parcial', () => {
+  it('cauda curta some suave no fim disponível; cauda completa continua', () => {
+    const head = i16(() => 0.5, 1000);
+    const mkS = (): SampleRef => ({ ...staticSample('p', 69, [head, head], SR), headFrames: 1000, tailStart: 900, totalFrames: 20000 });
+    const s1 = mkS(); const part = i16(() => 0.5, 3000);
+    s1.tail = [part, part];
+    const v = new SamplerVoice(); v.start(s1, 69, 1, unity(), SR, () => {});
+    const { L, alive } = run(v, 60);
+    expect(alive).toBe(false);
+    expect(maxDiff(L.slice(1))).toBeLessThan(0.05);
+    const s2 = mkS(); s2.tail = [part, part];
+    const w = new SamplerVoice(); w.start(s2, 69, 1, unity(), SR, () => {});
+    run(w, 10);
+    const full = i16(() => 0.5, 19100); s2.tail = [full, full];
+    const r = run(w, 60);
+    expect(r.L.at(-1)!).toBeGreaterThan(0.49);
   });
 });

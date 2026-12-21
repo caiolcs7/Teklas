@@ -15,11 +15,15 @@ export type SampleRef = {
   totalFrames: number;
   tail?: Int16Array[] | null;
   tailPending?: boolean;
+  /** vozes tocando este sample agora (a cauda não pode ser descartada enquanto > 0) */
+  users?: number;
 };
 
 export type ManifestEntry = {
   id: string; root: number; velLow: number; velHigh: number; tune: number;
   head: string; tail: string | null; headFrames: number; tailStart: number; totalFrames: number;
+  /** resto da cauda, depois dos primeiros segundos (null se a cauda é curta) */
+  tail2?: string | null; tail2Start?: number;
 };
 export type Extra = { id: string; file: string; root: number };
 export type Quality = 'alta' | 'leve';

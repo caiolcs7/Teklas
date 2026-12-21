@@ -1,5 +1,5 @@
 import { staticSample, type Manifest, type ManifestEntry, type Quality, type SampleRef } from './manifest';
-import { toInt16 } from './convert';
+import { joinTail, toInt16 } from './convert';
 export { toInt16 };
 
 const DB = 'teklas-samples';
@@ -39,8 +39,21 @@ export async function cachedBytes(key: string, url: string, get: (url: string) =
   return buf;
 }
 
-export type Convert = (ch: Float32Array[]) => Promise<Int16Array[]>;
-const syncConvert: Convert = async (ch) => ch.map(toInt16);
+/** apaga do IndexedDB os arquivos de versões antigas do piano (libera a cota) */
+export async function pruneOld(version: string): Promise<void> {
+  try {
+    const db = await openDb();
+    const keys = await tx<IDBValidKey[]>(db, 'readonly', (s) => s.getAllKeys());
+    for (const k of keys) if (typeof k === 'string' && !k.startsWith(`${version}/`) && !k.startsWith('manifest:')) await tx(db, 'readwrite', (s) => s.delete(k));
+  } catch { /* sem IndexedDB */ }
+}
+
+export type Join = { prev: Int16Array[]; at: number; ov: number };
+export type Convert = (ch: Float32Array[], join?: Join) => Promise<Int16Array[]>;
+const syncConvert: Convert = async (ch, join) => {
+  const out = ch.map(toInt16);
+  return join ? out.map((c, i) => joinTail(join.prev[i], c, join.at, join.ov)) : out;
+};
 
 const channels = (ab: AudioBuffer) => {
   const ch = Array.from({ length: Math.min(2, ab.numberOfChannels) }, (_, i) => ab.getChannelData(i).slice());
@@ -78,11 +91,18 @@ export async function loadSet(
   if (batch.length) onBatch(batch);
 }
 
-/** Decodifica caudas sob demanda (pedido do worklet); até 3 ao mesmo tempo, sem pedidos repetidos. */
+const OV48 = 4800; // sobreposição de 100 ms usada no pipeline (48 kHz)
+
+/**
+ * Caudas sob demanda (pedido do worklet). Primeiro os segundos iniciais (decodificação rápida, cabem
+ * no prazo da cabeça), depois a cauda inteira emendada. Até 3 decodificações ao mesmo tempo;
+ * o pedido mais recente passa na frente (é a nota que está tocando agora).
+ */
 export class TailService {
   private busy = new Map<string, Promise<void>>();
   private queue: (() => void)[] = [];
   private running = 0;
+  onFail: (id: string) => void = () => {};
   constructor(
     private entries: Map<string, ManifestEntry>,
     private bytes: (file: string) => Promise<ArrayBuffer>,
@@ -96,19 +116,32 @@ export class TailService {
     if (!e?.tail) return Promise.resolve();
     let p = this.busy.get(id);
     if (!p) {
-      p = this.slot(async () => {
-        const data = await this.convert(channels(await this.decode(await this.bytes(e.tail!))));
-        this.send(id, data);
-      }).finally(() => this.busy.delete(id));
+      p = this.load(e).catch(() => this.onFail(id)).finally(() => this.busy.delete(id));
       this.busy.set(id, p);
     }
     return p;
   }
 
-  private async slot(fn: () => Promise<void>): Promise<void> {
+  private async load(e: ManifestEntry): Promise<void> {
+    const first = await this.slot(async () => {
+      const ab = await this.decode(await this.bytes(e.tail!));
+      const data = await this.convert(channels(ab));
+      const keep = e.tail2 ? data.map((d) => d.slice()) : null; // cópia: o original vai transferido ao worklet
+      this.send(e.id, data);
+      return { keep, r: ab.sampleRate / 48000 };
+    });
+    if (!e.tail2 || !first.keep) return;
+    await this.slot(async () => {
+      const ab = await this.decode(await this.bytes(e.tail2!));
+      const at = Math.round((e.tail2Start ?? 0) * first.r);
+      this.send(e.id, await this.convert(channels(ab), { prev: first.keep!, at, ov: Math.round(OV48 * first.r) }));
+    });
+  }
+
+  private async slot<T>(fn: () => Promise<T>): Promise<T> {
     if (this.running >= 3) await new Promise<void>((r) => this.queue.push(r));
     this.running++;
-    try { await fn(); } finally { this.running--; this.queue.shift()?.(); }
+    try { return await fn(); } finally { this.running--; this.queue.pop()?.(); }
   }
 }
 
@@ -116,7 +149,12 @@ export function workerConvert(): Convert {
   const w = new Worker(new URL('./convert.worker.ts', import.meta.url), { type: 'module' });
   let id = 0; const wait = new Map<number, (o: Int16Array[]) => void>();
   w.onmessage = (e) => { wait.get(e.data.id)?.(e.data.out); wait.delete(e.data.id); };
-  return (ch) => new Promise((res) => { const k = ++id; wait.set(k, res); w.postMessage({ id: k, ch }, ch.map((c) => c.buffer)); });
+  return (ch, join) => new Promise((res) => {
+    const k = ++id; wait.set(k, res);
+    const tr: Transferable[] = ch.map((c) => c.buffer);
+    if (join) tr.push(...join.prev.map((p) => p.buffer));
+    w.postMessage({ id: k, ch, join }, tr);
+  });
 }
 
 export function pickQuality(): Quality {
@@ -152,7 +190,7 @@ export async function loadManifest(
   throw new Error('Não foi possível carregar o piano. Conecte-se à internet uma vez para baixar os sons.');
 }
 
-export type Instrument = { manifest: Manifest; tails: TailService; prefetch: (onP: (done: number, total: number) => void) => Promise<void> };
+export type Instrument = { manifest: Manifest; tails: TailService; prefetch: (onP: (done: number, total: number) => void, idle: () => boolean) => Promise<void> };
 
 /**
  * Cabeças (tocam já), depois soltura e pedal. As caudas são decodificadas sob demanda pelo TailService;
@@ -184,10 +222,16 @@ export async function loadInstrument(
     onBatch(`${m.instrument}:${kind}`, refs);
   }
   const tails = new TailService(new Map(entries.map((e) => [e.id, e])), bytes, decode, convert, sendTail);
-  const prefetch = async (onP: (done: number, total: number) => void) => {
-    const list = entries.filter((e) => e.tail);
+  // baixa todas as caudas para o modo offline, só nos intervalos em que ninguém está tocando
+  const prefetch = async (onP: (done: number, total: number) => void, idle: () => boolean) => {
+    const files = entries.flatMap((e) => [e.tail, e.tail2].filter((f): f is string => !!f));
     let n = 0;
-    for (const e of list) { await bytes(e.tail!).catch(() => {}); onP(++n, list.length); }
+    for (const f of files) {
+      while (!idle()) await new Promise((r) => setTimeout(r, 1000));
+      await bytes(f).catch(() => {});
+      onP(++n, files.length);
+    }
+    await pruneOld(m.version);
   };
   return { manifest: m, tails, prefetch };
 }

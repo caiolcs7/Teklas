@@ -56,9 +56,13 @@ export class AudioEngine {
   /** `ts`: horário do evento MIDI (performance.now) para o modo de tempo preciso */
   sendMidi(d: Uint8Array, ts?: number): void {
     let at: number | undefined;
-    if (ts !== undefined && this.precise) {
+    if (ts !== undefined && this.precise && !this.suspended) {
       const o = this.ctx.getOutputTimestamp();
-      at = (o.contextTime ?? 0) + (ts - (o.performanceTime ?? 0)) / 1000 + (this.ctx.outputLatency ?? 0);
+      // relógio de saída → relógio de render; só usa se o resultado for plausível (±20 ms do agora)
+      if (o.performanceTime && o.contextTime !== undefined) {
+        const t = o.contextTime + (ts - o.performanceTime) / 1000 + (this.ctx.outputLatency ?? 0);
+        if (Math.abs(t - this.ctx.currentTime) < 0.02) at = t;
+      }
     }
     this.node.port.postMessage({ t: 'midi', d, at });
   }
@@ -69,6 +73,9 @@ export class AudioEngine {
     this.node.port.postMessage({ t: 'samples', instrument, s, append }, s.flatMap((x) => x.head.map((d) => d.buffer)));
   }
   sendTail(id: string, data: Int16Array[]): void { this.node.port.postMessage({ t: 'tail', id, data }, data.map((d) => d.buffer)); }
+  tailFailed(id: string): void { this.node.port.postMessage({ t: 'tailFailed', id }); }
+  /** volume e pan ao vivo, sem passar pelo preset (arrastar fader) */
+  gain(layerId: number, vol: number, pan: number): void { this.node.port.postMessage({ t: 'gain', layerId, vol, pan }); }
   panic(): void { this.node.port.postMessage({ t: 'panic' }); }
   outputMs(): number { return ((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000; }
   onNotes(cb: (n: number[]) => void): void { this.notesCb = cb; }

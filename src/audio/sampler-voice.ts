@@ -1,7 +1,8 @@
 import type { SampleRef } from '../samples/manifest';
 import type { Bus } from './bus';
+import { INT_SCALE } from '../samples/convert';
 
-const S = 1 / 32768;
+const S = 1 / (32768 * INT_SCALE);
 const SILENCE = 1e-4;
 
 /**
@@ -13,7 +14,8 @@ export class SamplerVoice {
   private pos = 0;
   private inc = 1;
   private g = 1;
-  private bus: Bus | null = null;
+  bus: Bus | null = null;
+  inst = '';
   private env = 1;
   private relCoef = 1;
   private fadeStep = 0;
@@ -24,6 +26,8 @@ export class SamplerVoice {
   tailMiss = false;
 
   start(s: SampleRef, note: number, gain: number, bus: Bus, ctxRate: number, need?: (id: string) => void): void {
+    if (this.s) this.stop();
+    s.users = (s.users ?? 0) + 1;
     this.s = s; this.note = note; this.ctxRate = ctxRate; this.bus = bus; this.g = gain;
     this.pos = 0; this.env = 1; this.relCoef = 1; this.fadeStep = 0; this.tailMiss = false;
     this.inc = 2 ** ((note - s.root + (s.tune ?? 0) / 100) / 12) * (s.rate / ctxRate);
@@ -40,7 +44,10 @@ export class SamplerVoice {
 
   steal(): void { if (this.s) this.fadeStep = this.env / (0.005 * this.ctxRate); }
 
-  stop(): void { this.s = null; this.note = -1; this.bus = null; }
+  stop(): void {
+    if (this.s) this.s.users = Math.max(0, (this.s.users ?? 1) - 1);
+    this.s = null; this.note = -1; this.bus = null;
+  }
 
   /** Soma a voz em out[from..to). Devolve false quando terminou. */
   render(outL: Float32Array, outR: Float32Array, from = 0, to = outL.length): boolean {
@@ -53,20 +60,26 @@ export class SamplerVoice {
     const tail = s.tail;
     const tl = tail ? tail[0] : null, tr = tail ? tail[1] : null;
     const hf = s.headFrames, ts = s.tailStart, ov = hf - ts;
-    const end = (tail ? s.totalFrames : hf) - 3;
+    // até onde há áudio agora: cabeça, cauda parcial (primeiros segundos) ou cauda completa
+    const avail = tail ? Math.min(s.totalFrames, ts + tl!.length) : hf;
+    const end = avail - 3;
+    const fadeAt = avail < s.totalFrames ? avail - Math.max(1, ov) : Infinity;
     let { pos, env, fadeStep } = this;
     const { inc, relCoef } = this;
-    // cauda ausente ao chegar na sobreposição: some suavemente ao longo dela
-    if (!tail && ts < hf && pos >= ts && !fadeStep) { fadeStep = (env * inc) / Math.max(1, hf - pos); this.tailMiss = true; }
     for (let i = from; i < to; i++) {
       if (pos >= end || env <= (fadeStep ? 0 : SILENCE)) { this.stop(); return false; }
-      if (!tail && !fadeStep && ts < hf && pos >= ts) { fadeStep = (env * inc) / Math.max(1, hf - pos); this.tailMiss = true; }
+      // falta áudio adiante (cauda ainda não chegou): some suavemente no que resta
+      if (!fadeStep && pos >= fadeAt) { fadeStep = (env * inc) / Math.max(1, avail - pos); this.tailMiss = true; }
       const i0 = pos | 0, f = pos - i0;
       let a0, a1, a2, a3, b0, b1, b2, b3;
       if (i0 + 2 < ts || !tl) {
         const im = i0 > 0 ? i0 - 1 : 0;
         a0 = hl[im]; a1 = hl[i0]; a2 = hl[i0 + 1]; a3 = hl[i0 + 2];
         b0 = hr[im]; b1 = hr[i0]; b2 = hr[i0 + 1]; b3 = hr[i0 + 2];
+      } else if (i0 - 1 >= hf) {
+        const j = i0 - ts;
+        a0 = tl[j - 1]; a1 = tl[j]; a2 = tl[j + 1]; a3 = tl[j + 2];
+        b0 = tr![j - 1]; b1 = tr![j]; b2 = tr![j + 1]; b3 = tr![j + 2];
       } else {
         a0 = at(hl, tl, i0 - 1, hf, ts, ov); a1 = at(hl, tl, i0, hf, ts, ov);
         a2 = at(hl, tl, i0 + 1, hf, ts, ov); a3 = at(hl, tl, i0 + 2, hf, ts, ov);

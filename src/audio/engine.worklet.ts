@@ -9,6 +9,7 @@ declare class AudioWorkletProcessor { readonly port: MessagePort; constructor(o?
 class TeklasEngine extends AudioWorkletProcessor {
   private core: EngineCore;
   private sent = -1;
+  private tick = 0;
 
   constructor(opts: { processorOptions?: { maxVoices?: number; tailBudget?: number } }) {
     super();
@@ -22,7 +23,8 @@ class TeklasEngine extends AudioWorkletProcessor {
     this.core.setTime(currentTime);
     this.core.process(l, r);
     for (const m of this.core.drain()) this.port.postMessage(m);
-    if (this.core.notesVersion !== this.sent) {
+    // teclas acesas: no máximo a cada 3 blocos (~8 ms), só quando mudou
+    if (++this.tick % 3 === 0 && this.core.notesVersion !== this.sent) {
       this.sent = this.core.notesVersion;
       this.port.postMessage({ t: 'notes', on: this.core.activeNotes() });
     }

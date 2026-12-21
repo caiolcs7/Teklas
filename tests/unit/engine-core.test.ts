@@ -87,8 +87,9 @@ describe('EngineCore samples', () => {
   it('append soma camadas ao instrumento', () => {
     const e = new EngineCore(SR, 4);
     e.message({ t: 'preset', p: defaultPreset() });
-    e.message({ t: 'samples', instrument: 'salamander', s: dc(), append: true });
-    e.message({ t: 'samples', instrument: 'salamander', s: dc(), append: true });
+    const d = new Int16Array(10);
+    e.message({ t: 'samples', instrument: 'salamander', s: [staticSample('a', 60, [d, d], SR)], append: true });
+    e.message({ t: 'samples', instrument: 'salamander', s: [staticSample('b', 62, [d, d], SR)], append: true });
     expect(e.sampleCount('salamander')).toBe(2);
   });
 });
@@ -147,7 +148,7 @@ describe('EngineCore palco', () => {
     const p = defaultPreset(); p.layers[0].volume = 0.4;
     e.message({ t: 'preset', p });
     const L = blocks(e, 40);
-    expect(L.at(-1)! / a).toBeCloseTo(0.5, 2);
+    expect(L.at(-1)! / a).toBeCloseTo(0.25, 2); // curva do fader: (0,4/0,8)²
     expect(maxDiff(L)).toBeLessThan(0.01);
   });
   it('trocar de preset não mexe nas notas que já soam', () => {
@@ -222,5 +223,83 @@ describe('EngineCore palco', () => {
     e.message({ t: 'midi', d: u(0x90, 60, 100), at: 64 / SR });
     e.setTime(0);
     expect(blocks(e, 1).findIndex((x) => Math.abs(x) > 0)).toBe(0);
+  });
+});
+
+describe('EngineCore revisão 2', () => {
+  const headTail = (id: string, root: number) => { const h = new Int16Array(4800).fill(16384); return { ...staticSample(id, root, [h, h], SR), headFrames: 4800, tailStart: 4320, totalFrames: 48000 }; };
+  it('falha de cauda libera novo pedido', () => {
+    const e = mk();
+    e.message({ t: 'samples', instrument: 'salamander', s: [headTail('h1', 60)], append: false });
+    e.message({ t: 'midi', d: u(0x90, 60, 100) });
+    expect(e.drain()).toContainEqual({ t: 'need', id: 'h1' });
+    e.message({ t: 'tailFailed', id: 'h1' });
+    e.message({ t: 'midi', d: u(0x90, 60, 100) });
+    expect(e.drain()).toContainEqual({ t: 'need', id: 'h1' });
+  });
+  it('reenviar samples substitui pelo id, sem duplicar', () => {
+    const e = mk();
+    e.message({ t: 'samples', instrument: 'salamander', s: dc(), append: true });
+    e.message({ t: 'samples', instrument: 'salamander', s: dc(), append: true });
+    expect(e.sampleCount('salamander')).toBe(1);
+  });
+  it('cauda repetida não conta duas vezes no orçamento', () => {
+    const e = new EngineCore(SR, 8, 8000);
+    e.message({ t: 'preset', p: defaultPreset() });
+    const h = new Int16Array(100);
+    e.message({ t: 'samples', instrument: 'salamander', s: [{ ...staticSample('a', 40, [h, h], SR), headFrames: 100, tailStart: 90, totalFrames: 6000 }] });
+    const t = () => { const x = new Int16Array(5910); return [x, x]; };
+    e.message({ t: 'tail', id: 'a', data: t() });
+    e.message({ t: 'tail', id: 'a', data: t() });
+    expect(e.drain().filter((m) => m.t === 'dropped')).toEqual([]);
+  });
+  it('bus aposentado não fica repetindo rampa (sem zumbido)', () => {
+    const e = mk();
+    e.message({ t: 'midi', d: u(0x90, 60, 100) }); blocks(e, 2);
+    const p = defaultPreset(); p.layers[0].volume = 0.3;
+    e.message({ t: 'preset', p }); blocks(e, 1);
+    const q = defaultPreset(); q.id = 'outro';
+    e.message({ t: 'preset', p: q });
+    const L = blocks(e, 6).slice(128);
+    expect(Math.max(...L) - Math.min(...L)).toBeLessThan(1e-4);
+  });
+  it('soltura depois da troca usa o instrumento da própria voz', () => {
+    const e = mk();
+    const d = new Int16Array(SR).fill(8000);
+    e.message({ t: 'samples', instrument: 'salamander:rel', s: [staticSample('rel60', 60, [d, d], SR)] });
+    e.message({ t: 'midi', d: u(0x90, 60, 100) }); blocks(e, 1);
+    const q = defaultPreset(); q.id = 'outro'; q.layers[0].instrument = 'outro';
+    e.message({ t: 'preset', p: q });
+    e.message({ t: 'midi', d: u(0x80, 60, 0) });
+    expect(e.stats.releaseHits).toBe(1);
+  });
+  it('soltar o pedal com 30 notas dispara no máximo 8 ruídos', () => {
+    const e = new EngineCore(SR, 64);
+    e.message({ t: 'preset', p: defaultPreset() });
+    e.message({ t: 'samples', instrument: 'salamander', s: dc() });
+    const d = new Int16Array(SR).fill(8000);
+    e.message({ t: 'samples', instrument: 'salamander:rel', s: [40, 50, 60, 70].map((r) => staticSample(`rel${r}`, r, [d, d], SR)) });
+    e.message({ t: 'midi', d: u(0xb0, 64, 127) });
+    for (let n = 40; n < 70; n++) { e.message({ t: 'midi', d: u(0x90, n, 80) }); e.message({ t: 'midi', d: u(0x80, n, 0) }); }
+    e.message({ t: 'midi', d: u(0xb0, 64, 0) });
+    expect(e.stats.releaseHits).toBeLessThanOrEqual(8);
+  });
+  it('tempo preciso: horário absurdo toca logo; desligar esvazia a fila', () => {
+    const e = mk();
+    e.message({ t: 'timing', precise: true });
+    e.message({ t: 'midi', d: u(0x90, 60, 100), at: 500 });
+    e.setTime(0);
+    expect(Math.max(...blocks(e, 2).map(Math.abs))).toBeGreaterThan(0);
+    e.message({ t: 'midi', d: u(0x90, 62, 100), at: 0.004 });
+    e.message({ t: 'timing', precise: false });
+    expect(e.activeNotes()).toContain(62);
+  });
+  it('mensagem de ganho ao vivo muda o bus da camada', () => {
+    const e = mk();
+    e.message({ t: 'midi', d: u(0x90, 60, 100) });
+    const a = blocks(e, 1)[127];
+    e.message({ t: 'gain', layerId: 0, vol: 0.4, pan: 0 });
+    const L = blocks(e, 40);
+    expect(L.at(-1)! / a).toBeLessThan(0.6);
   });
 });

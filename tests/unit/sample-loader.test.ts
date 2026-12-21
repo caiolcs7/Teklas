@@ -20,10 +20,10 @@ describe('sample-loader', () => {
     expect(new Uint8Array(b)).toEqual(new Uint8Array(a));
   });
   it('toInt16 limita e converte', () => {
-    const r = toInt16(new Float32Array([0, 1, -1, 2, 0.5]));
+    const r = toInt16(new Float32Array([0, 1, -1, 2, 0.5, 1.1]));
     // dither TPDF: ±1 LSB permitido; nunca estoura a faixa
-    expect(r[1]).toBeGreaterThanOrEqual(32766); expect(r[2]).toBeLessThanOrEqual(-32767); expect(r[3]).toBe(32767);
-    expect(Math.abs(r[4] - 16384)).toBeLessThanOrEqual(1);
+    expect(r[1]).toBeGreaterThanOrEqual(29490); expect(r[2]).toBeLessThanOrEqual(-29490); expect(r[3]).toBe(32767); expect(r[5]).toBeLessThan(32767); // overshoot de 10% cabe sem clipar
+    expect(Math.abs(r[4] - 14746)).toBeLessThanOrEqual(1); // escala 0,9: margem para o overshoot do Opus
   });
   it('progresso chega ao total e entrega lotes por camada', async () => {
     const prog: number[] = []; const batches: number[] = [];
@@ -53,5 +53,28 @@ describe('cabeça e cauda', () => {
     await Promise.all([svc.need('60v1'), svc.need('60v1')]);
     expect(bytes).toHaveBeenCalledTimes(1);
     expect(sent).toEqual(['60v1']);
+  });
+});
+
+import { joinTail } from '../../src/samples/convert';
+describe('joinTail', () => {
+  it('emenda com crossfade linear na sobreposição', () => {
+    const a = new Int16Array(100).fill(1000), b = new Int16Array(200).fill(3000);
+    const j = joinTail(a, b, 80, 20);
+    expect(j.length).toBe(280);
+    expect(j[79]).toBe(1000); expect(j[90]).toBe(2000); expect(j[100]).toBe(3000); expect(j[279]).toBe(3000);
+  });
+});
+
+describe('TailService em duas partes', () => {
+  it('manda os primeiros segundos e depois a cauda inteira', async () => {
+    const e = { ...ent(1, 60), tail2: '60v1.t2.ogg', tail2Start: 144000 };
+    const sent: number[] = [];
+    const svc = new TailService(new Map([[e.id, e]]), async () => new ArrayBuffer(4),
+      async () => fakeBuf(1000), async (c, j) => c.map((x, i) => (j ? joinTail(j.prev[i], new Int16Array(x.length), j.at, j.ov) : new Int16Array(x.length))),
+      (_id, data) => sent.push(data[0].length));
+    await svc.need(e.id);
+    expect(sent.length).toBe(2);
+    expect(sent[1]).toBeGreaterThan(sent[0]);
   });
 });

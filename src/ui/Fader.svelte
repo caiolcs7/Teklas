@@ -1,18 +1,31 @@
 <script lang="ts">
   /** Fader vertical: arrasto 1:1 com o dedo; mudanças externas assentam com mola (só transform). */
-  let { value, label, color = 'var(--red)', onchange, fmt = (v: number) => `${Math.round(v * 100)}` }:
-    { value: number; label: string; color?: string; onchange: (v: number) => void; fmt?: (v: number) => string } = $props();
+  /** `oninput` durante o arrasto (só áudio, leve); `onchange` ao soltar (grava o preset) */
+  let { value, label, color = 'var(--red)', oninput, onchange, fmt = (v: number) => `${Math.round(v * 100)}` }:
+    { value: number; label: string; color?: string; oninput?: (v: number) => void; onchange: (v: number) => void; fmt?: (v: number) => string } = $props();
   let track: HTMLDivElement;
   let dragging = $state(false);
+  let live = $state<number | null>(null);
+  let rect: DOMRect | null = null;
+  let raf = 0;
+  const shown = $derived(live ?? value);
 
   function fromPointer(e: PointerEvent) {
-    const r = track.getBoundingClientRect();
-    onchange(Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height)));
+    const r = rect!;
+    live = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height));
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (live !== null) oninput?.(live); });
   }
   function down(e: PointerEvent) {
     dragging = true;
+    rect = track.getBoundingClientRect(); // uma leitura de layout por gesto
     track.setPointerCapture(e.pointerId);
     fromPointer(e);
+  }
+  function up() {
+    if (!dragging) return;
+    dragging = false;
+    if (live !== null) onchange(live);
+    live = null;
   }
   function key(e: KeyboardEvent) {
     const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 0.02 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -0.02 : 0;
@@ -20,15 +33,15 @@
   }
 </script>
 
-<div class="fader" style="--c:{color}; --v:{value}">
+<div class="fader" style="--c:{color}; --v:{shown}">
   <div bind:this={track} class={['track', { dragging }]} role="slider" tabindex="0" aria-label={label}
-    aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(value * 100)}
+    aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(shown * 100)}
     onpointerdown={down} onpointermove={(e) => dragging && fromPointer(e)}
-    onpointerup={() => (dragging = false)} onpointercancel={() => (dragging = false)} onkeydown={key}>
+    onpointerup={up} onpointercancel={up} onkeydown={key}>
     <div class="fill"></div>
     <div class="cap"><i></i></div>
   </div>
-  <output>{fmt(value)}</output>
+  <output>{fmt(shown)}</output>
 </div>
 
 <style>

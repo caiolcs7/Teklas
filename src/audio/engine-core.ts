@@ -12,6 +12,8 @@ export type EngineMsg =
   | { t: 'preset'; p: Preset }
   | { t: 'samples'; instrument: string; s: SampleRef[]; append?: boolean }
   | { t: 'tail'; id: string; data: Int16Array[] }
+  | { t: 'tailFailed'; id: string }
+  | { t: 'gain'; layerId: number; vol: number; pan: number }
   | { t: 'timing'; precise: boolean }
   | { t: 'ping'; id: number }
   | { t: 'panic' };
@@ -27,6 +29,10 @@ const HEADROOM = 0.5;
 const RELEASE_LEVEL = 0.9;
 const PEDAL_LEVEL = 0.45;
 const FX_VOICES = 24;
+/** máximo de ruídos de soltura num único evento (soltar o pedal com muitas notas) */
+const MAX_NOISE_PER_EVENT = 8;
+/** curva do fader: posição² (≈ -12 dB no meio), sensação de console */
+const taper = (v: number) => v * v;
 
 /** Tempo de release do abafador: graves mais longos; acima de F6 (89) o piano não tem abafador. */
 export function releaseFor(note: number): number {
@@ -53,6 +59,7 @@ export class EngineCore {
   private clock = 0;
   private limiter: Limiter;
   private outbox: EngineOut[] = [];
+  private outSpare: EngineOut[] = [];
   private need = (id: string) => this.outbox.push({ t: 'need', id });
   private lru = new Map<string, number>(); // id → frames
   private tailFrames = 0;
@@ -77,7 +84,12 @@ export class EngineCore {
       case 'preset': this.setPreset(m.p); break;
       case 'samples': this.addSamples(m.instrument, m.s, m.append); break;
       case 'tail': this.addTail(m.id, m.data); break;
-      case 'timing': this.precise = m.precise; break;
+      case 'tailFailed': { const x = this.byId.get(m.id); if (x) x.tailPending = false; break; }
+      case 'gain': { const p = this.preset; this.buses.get(m.layerId)?.set(taper(m.vol) * (p?.masterVolume ?? 1) * HEADROOM, m.pan); break; }
+      case 'timing':
+        this.precise = m.precise;
+        if (!m.precise) { const q = this.queue; this.queue = []; for (const e of q) this.midi(e.d); }
+        break;
       case 'ping': this.outbox.push({ t: 'pong', id: m.id }); break;
       case 'panic': this.panic(); break;
       case 'midi':
@@ -88,27 +100,48 @@ export class EngineCore {
 
   /** início do próximo bloco em segundos de AudioContext (o worklet passa currentTime) */
   setTime(t: number): void { this.blockTime = t; }
-  drain(): EngineOut[] { const o = this.outbox; this.outbox = []; return o; }
+  /** mensagens para a thread principal; troca de buffer sem alocar */
+  drain(): EngineOut[] {
+    const o = this.outbox;
+    this.outSpare.length = 0;
+    this.outbox = this.outSpare;
+    this.outSpare = o;
+    return o;
+  }
   sampleCount(instrument: string): number { return this.samples.get(instrument)?.length ?? 0; }
   activeNotes(): number[] { return [...this.held.keys()].sort((a, b) => a - b); }
 
   private setPreset(p: Preset): void {
     const same = this.preset?.id === p.id;
-    if (!same) this.buses = new Map();
+    if (!same) {
+      // buses antigos congelam no valor atual: notas antigas não mudam nem "zumbem"
+      for (const b of this.buses.values()) { b.tgtL = b.prevL = b.curL; b.tgtR = b.prevR = b.curR; }
+      this.buses = new Map();
+    }
     for (const l of p.layers) {
       let b = this.buses.get(l.id);
       const fresh = !b;
       if (!b) { b = new Bus(); this.buses.set(l.id, b); }
-      b.set(l.volume * p.masterVolume * HEADROOM, l.pan);
+      b.set(taper(l.volume) * p.masterVolume * HEADROOM, l.pan);
       if (fresh) b.snap();
     }
-    this.fxBus.set(p.masterVolume * HEADROOM, 0); this.fxBus.snap();
+    const firstFx = !this.preset;
+    this.fxBus.set(p.masterVolume * HEADROOM, 0);
+    if (firstFx) this.fxBus.snap();
     this.preset = p;
   }
 
+  /** substitui pelo id: reenviar (nova tentativa de carga) não duplica nem separa objetos */
   private addSamples(inst: string, s: SampleRef[], append?: boolean): void {
-    this.samples.set(inst, append ? [...(this.samples.get(inst) ?? []), ...s] : s);
-    for (const x of s) this.byId.set(x.id, x);
+    const cur = append ? (this.samples.get(inst) ?? []) : [];
+    const ids = new Map(cur.map((x, i) => [x.id, i]));
+    const out = cur.slice();
+    for (const x of s) {
+      const i = ids.get(x.id);
+      if (i === undefined) { ids.set(x.id, out.length); out.push(x); } else out[i] = x;
+      this.byId.set(x.id, x);
+    }
+    this.samples.set(inst, out);
   }
 
   private addTail(id: string, data: Int16Array[]): void {
@@ -116,21 +149,17 @@ export class EngineCore {
     if (!s) return;
     s.tail = data; s.tailPending = false;
     const frames = data[0].length;
+    const prev = this.lru.get(id);
+    if (prev !== undefined) this.tailFrames -= prev;
     this.lru.delete(id); this.lru.set(id, frames); this.tailFrames += frames;
     if (this.tailFrames <= this.tailBudget) return;
     for (const [k, f] of this.lru) {
       if (this.tailFrames <= this.tailBudget) break;
-      if (k === id || this.inUse(k)) continue;
       const x = this.byId.get(k)!;
-      x.tail = null; this.lru.delete(k); this.tailFrames -= f;
+      if (k === id || (x.users ?? 0) > 0) continue;
+      x.tail = null; x.tailPending = false; this.lru.delete(k); this.tailFrames -= f;
       this.outbox.push({ t: 'dropped', id: k });
     }
-  }
-
-  private inUse(id: string): boolean {
-    for (const v of this.voices) if (v.s?.id === id) return true;
-    for (const v of this.fading) if (v.s?.id === id) return true;
-    return false;
   }
 
   private midi(d: Uint8Array): void {
@@ -169,7 +198,7 @@ export class EngineCore {
       const s = pickSample(set, t.note, t.velocity);
       const v = this.voices[r.voice];
       v.start(s, t.note, sfzVelGain(t.velocity, VELTRACK), this.buses.get(layer.id)!, this.sampleRate, this.need);
-      v.vel = t.velocity; v.layerId = layer.id;
+      v.vel = t.velocity; v.layerId = layer.id; v.inst = layer.instrument;
       if (s.tail) { const f = this.lru.get(s.id)!; this.lru.delete(s.id); this.lru.set(s.id, f); }
       keys.push(key);
     }
@@ -185,14 +214,16 @@ export class EngineCore {
     for (const k of keys) this.releaseVoices(this.vm.noteOff(k), true);
   }
 
-  /** abafa as vozes; `noise` dispara o som de soltura da tecla (o abafador caindo) */
+  /** abafa as vozes; `noise` dispara o som de soltura (o abafador caindo), limitado por evento */
   private releaseVoices(vs: number[], noise: boolean): void {
+    let k = 0;
+    const scale = vs.length > 1 ? 1 / Math.sqrt(vs.length) : 1;
     for (const v of vs) {
       const voice = this.voices[v];
       if (!voice.s) continue;
-      if (noise && voice.note < 89) {
-        const inst = this.preset?.layers.find((l) => l.id === voice.layerId)?.instrument ?? 'salamander';
-        this.fxHit(`${inst}:rel`, voice.note, RELEASE_LEVEL * (voice.vel / 127) ** 2, this.buses.get(voice.layerId));
+      if (noise && voice.note < 89 && k < MAX_NOISE_PER_EVENT) {
+        k++;
+        this.fxHit(`${voice.inst}:rel`, voice.note, RELEASE_LEVEL * scale * (voice.vel / 127) ** 2, voice.bus ?? undefined);
       }
       voice.release(releaseFor(voice.note));
     }
@@ -246,6 +277,7 @@ export class EngineCore {
   process(outL: Float32Array, outR: Float32Array): void {
     outL.fill(0); outR.fill(0);
     for (const b of this.buses.values()) b.step(this.busK);
+    this.fxBus.step(this.busK);
     const n = outL.length;
     if (!this.queue.length) { this.renderAll(outL, outR, 0, n); }
     else {
@@ -253,8 +285,9 @@ export class EngineCore {
       let from = 0;
       this.queue.sort((a, b) => a.at - b.at);
       while (this.queue.length) {
-        const f = Math.round((this.queue[0].at + n / this.sampleRate - this.blockTime) * this.sampleRate);
-        if (f >= n) break;
+        let f = Math.round((this.queue[0].at + n / this.sampleRate - this.blockTime) * this.sampleRate);
+        if (f > 2 * n) f = from; // horário fora da realidade: toca agora em vez de segurar
+        else if (f >= n) break;
         const at = Math.max(from, Math.min(n, f));
         if (at > from) { this.renderAll(outL, outR, from, at); from = at; }
         this.midi(this.queue.shift()!.d);

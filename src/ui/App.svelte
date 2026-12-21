@@ -67,7 +67,13 @@
   const addLayer = () => commit({ ...preset, layers: [...preset.layers, defaultLayer(Math.max(...preset.layers.map((l) => l.id)) + 1)] });
 
   /** troca de timbre: só manda o preset ao worklet; notas soando continuam no som antigo */
-  function choose(p: Preset) { if (p.id !== preset.id) commit(structuredClone($state.snapshot(p)) as Preset); }
+  function choose(p: Preset) {
+    if (p.id === preset.id) return;
+    if (pending) flush();
+    preset = validatePreset(structuredClone($state.snapshot(p)));
+    engine?.setPreset(snap());       // uma mensagem pequena; notas soando seguem no som antigo
+    store.setLast(preset.id);        // sem regravar nem recarregar a lista durante a música
+  }
   function saveAsNew() {
     const name = newName.trim();
     if (!name) return;
@@ -100,8 +106,10 @@
 
   function panic() { engine?.panic(); notes = []; }
 
+  let lastNote = 0;
   function onMidi(d: Uint8Array, ts: number) {
     engine?.sendMidi(d, ts);
+    lastNote = performance.now();
     if (engine?.suspended) activate();
     const ev = parseMidi(d);
     if (ev?.type !== 'noteon') return;
@@ -125,8 +133,9 @@
       inst = await loadInstrument(`${import.meta.env.BASE_URL}samples/salamander`, engine.ctx, quality,
         (l, t) => (progress = l / t), (name, s) => engine!.loadSamples(name, s), (id, data) => { engine!.sendTail(id, data); stats.tails++; });
       engine.needCb = (id) => inst?.tails.need(id);
+      inst.tails.onFail = (id) => engine?.tailFailed(id);
       credit = inst.manifest.credit;
-      inst.prefetch((d, t) => (offline = d / t));
+      inst.prefetch((d, t) => (offline = d / t), () => performance.now() - lastNote > 3000);
     } catch (e) {
       loadError = e instanceof Error ? e.message : String(e);
     }
@@ -157,7 +166,8 @@
       presets = await store.list();
       if (!presets.length) { await store.save(last); presets = [last]; }
       commit(last);
-      if (hasMidi) new MidiService(browserMidiAccess).start(onMidi, (s) => (midi = s), panic);
+      // cabo removido: silencia tudo e solta o pedal (o pedal físico também foi desconectado)
+      if (hasMidi) new MidiService(browserMidiAccess).start(onMidi, (s) => (midi = s), () => { panic(); engine?.sendMidi(new Uint8Array([0xb0, 64, 0])); });
       await loadPiano();
     })().catch((e) => (loadError = String(e?.message ?? e)));
     return () => { removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVis); clearInterval(timer); };
@@ -176,7 +186,7 @@
     <span class="now" aria-hidden="true">{preset.name}</span>
     <span class={['chip', { ok: midi.connected }]} data-testid="midi-status"><i></i>{midi.connected ? midi.name : 'Conecte o teclado'}</span>
     <span class="lat" data-testid="latency" title="MIDI até o motor {lat.midi.toFixed(1)} ms; saída de áudio {lat.out.toFixed(1)} ms">
-      {#if total}<b>{total.toFixed(1)}</b> ms<small>MIDI {lat.midi.toFixed(1)} · saída {lat.out.toFixed(1)}</small>{/if}
+      {#if total}<b>{total.toFixed(1)}</b> ms<small>motor {lat.midi.toFixed(1)} + saída {lat.out.toFixed(1)}</small>{/if}
     </span>
     {#if loadError}
       <span class="err" role="alert">{loadError} <button type="button" class="btn" onclick={loadPiano}>Tentar de novo</button></span>
@@ -211,7 +221,7 @@
   <section class="panel layers" data-panel="camadas">
     {#each preset.layers as l, i (l.id)}
       <LayerStrip layer={l} index={i} color={LAYER_COLORS[i % 4]} zoneLabel={zoneLabel(l)} hit={hits[i]}
-        onchange={(x) => setLayer(i, x)} onremove={preset.layers.length > 1 ? () => removeLayer(i) : undefined} />
+        onchange={(x) => setLayer(i, x)} onlive={(vol, pan) => engine?.gain(l.id, vol, pan)} onremove={preset.layers.length > 1 ? () => removeLayer(i) : undefined} />
     {/each}
     {#if preset.layers.length < 4}<button type="button" class="add" onclick={addLayer}>Adicionar camada</button>{/if}
   </section>
@@ -241,7 +251,7 @@
     <label class="tg"><input type="checkbox" checked={settings.lowLatency} onchange={(e) => setSetting('lowLatency', e.currentTarget.checked)} />
       <span>Latência mínima<small>Menor buffer do aparelho. Se ouvir estalos, desligue. Vale ao reabrir.</small></span></label>
     <label class="tg"><input type="checkbox" checked={settings.precise} onchange={(e) => setSetting('precise', e.currentTarget.checked)} />
-      <span>Tempo preciso<small>Cada nota no instante exato tocado, com 2,7 ms fixos a mais.</small></span></label>
+      <span>Tempo preciso<small>Notas no ritmo exato do toque, com um atraso fixo de um bloco de áudio (≈ 2,7 ms). Desligado: atraso mínimo.</small></span></label>
     <label class="sel"><span>Qualidade</span>
       <select value={settings.quality} onchange={(e) => setSetting('quality', e.currentTarget.value as Settings['quality'])}>
         <option value="auto">Automática ({quality === 'alta' ? '16 camadas' : '8 camadas'})</option>

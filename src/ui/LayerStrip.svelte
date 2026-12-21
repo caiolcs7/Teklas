@@ -3,16 +3,18 @@
   import Stepper from './Stepper.svelte';
   import Fader from './Fader.svelte';
 
-  let { layer, color, index, zoneLabel, hit, onchange, onremove }:
+  let { layer, color, index, zoneLabel, hit, onchange, onlive, onremove }:
     { layer: Layer; color: string; index: number; zoneLabel: string; hit: { n: number; v: number };
-      onchange: (l: Layer) => void; onremove?: () => void } = $props();
+      onchange: (l: Layer) => void; onlive: (vol: number, pan: number) => void; onremove?: () => void } = $props();
   const set = <K extends keyof Layer>(k: K, v: Layer[K]) => onchange({ ...layer, [k]: v });
   let meter: HTMLDivElement;
+  let anim: Animation | null = null;
 
   // medidor de velocity: sobe na hora e cai com a curva do som (só transform, no compositor)
   $effect(() => {
     if (!hit.n || !meter) return;
-    meter.animate([{ transform: `scaleY(${hit.v})`, opacity: 1 }, { transform: 'scaleY(0)', opacity: 0.6 }],
+    anim?.cancel();
+    anim = meter.animate([{ transform: `scaleY(${hit.v})`, opacity: 1 }, { transform: 'scaleY(0)', opacity: 0.6 }],
       { duration: 900, easing: 'cubic-bezier(.2,.8,.2,1)' });
   });
 </script>
@@ -26,7 +28,8 @@
   </header>
   <div class="body">
     <div class="vol">
-      <Fader value={layer.volume} label="Volume da camada {index + 1}" {color} onchange={(v) => set('volume', v)} />
+      <Fader value={layer.volume} label="Volume da camada {index + 1}" {color}
+        oninput={(v) => onlive(v, layer.pan)} onchange={(v) => set('volume', v)} />
       <div class="meter" aria-hidden="true"><div bind:this={meter}></div></div>
     </div>
     <div class="ctl">

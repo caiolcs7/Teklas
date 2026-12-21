@@ -1,8 +1,8 @@
 // Pipeline do Salamander Grand Piano V3 (CC-BY 3.0, Alexander Holm; retune de Markus Fiedler; SFZ de kinwie).
 // uso: node scripts/build-salamander.mjs <pasta-do-clone>
 // Para cada sample: corta o silêncio antes do ataque (menos atraso), acha o fim natural (-72 dBFS),
-// grava a cabeça (1 s, sempre na memória) e a cauda (resto, sob demanda) em Opus 256 kbps 48 kHz,
-// com 100 ms de sobreposição para o crossfade. Também processa soltura de tecla (rel) e pedal.
+// grava a cabeça (1 s, sempre na memória) e a cauda em duas partes (3 s rápidos + resto, sob demanda),
+// Opus 256 kbps 48 kHz, com 100 ms de sobreposição em cada emenda. Também processa soltura de tecla (rel) e pedal.
 import { readFileSync, mkdirSync, writeFileSync, existsSync, copyFileSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
@@ -11,8 +11,9 @@ import { cpus } from 'node:os';
 const src = process.argv[2];
 if (!src) { console.error('uso: node scripts/build-salamander.mjs <pasta-do-clone>'); process.exit(1); }
 const OUT = 'public/samples/salamander';
-const VERSION = 'sal3-2';
+const VERSION = 'sal3-3';
 const SR = 48000, HEAD = SR, OV = SR / 10;
+const T1 = 3 * SR; // primeira parte da cauda: decodifica rápido, cobre o prazo da cabeça
 const ONSET = 10 ** (-54 / 20), PRE = 48; // ataque: primeiro pico acima de -54 dBFS, menos 1 ms
 const END = 10 ** (-72 / 20), MAXLEN = 40 * SR, FADE = SR;
 const BITRATE = '256k';
@@ -69,8 +70,11 @@ await pool(regions.flatMap((r) => vel.map((L) => ({ r, v: L.v }))), async ({ r, 
   const hasTail = len > HEAD + OV;
   const headLen = hasTail ? HEAD : len;
   await enc(file, `${safe}.h.ogg`, start, start + headLen, !hasTail);
-  if (hasTail) await enc(file, `${safe}.t.ogg`, start + HEAD - OV, start + len, true);
-  notes[id] = { head: `${safe}.h.ogg`, tail: hasTail ? `${safe}.t.ogg` : null, headFrames: headLen, tailStart: hasTail ? HEAD - OV : headLen, totalFrames: len };
+  const two = len > HEAD + T1 + OV * 2;
+  if (hasTail) await enc(file, `${safe}.t.ogg`, start + HEAD - OV, start + (two ? HEAD + T1 : len), !two);
+  if (two) await enc(file, `${safe}.t2.ogg`, start + HEAD + T1 - OV, start + len, true);
+  notes[id] = { head: `${safe}.h.ogg`, tail: hasTail ? `${safe}.t.ogg` : null, headFrames: headLen, tailStart: hasTail ? HEAD - OV : headLen, totalFrames: len,
+    tail2: two ? `${safe}.t2.ogg` : null, tail2Start: two ? T1 : 0 };
 });
 
 const entries = Object.fromEntries(Object.entries(sets).map(([q, layers]) => [q, layers.flatMap((L) => regions.map((r) => {
