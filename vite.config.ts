@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 /** Gera dist/sw.js com a lista do shell (hash dos arquivos) a partir de src/sw.template.js. */
 function serviceWorker(): Plugin {
   return {
-    name: 'lca-sw',
+    name: 'teklas-sw',
     apply: 'build',
     generateBundle(_, bundle) {
       const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));

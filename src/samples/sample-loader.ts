@@ -152,7 +152,7 @@ export async function loadManifest(
   throw new Error('Não foi possível carregar o piano. Conecte-se à internet uma vez para baixar os sons.');
 }
 
-export type Instrument = { manifest: Manifest; tails: TailService; prefetch: () => Promise<void> };
+export type Instrument = { manifest: Manifest; tails: TailService; prefetch: (onP: (done: number, total: number) => void) => Promise<void> };
 
 /**
  * Cabeças (tocam já), depois soltura e pedal. As caudas são decodificadas sob demanda pelo TailService;
@@ -184,6 +184,10 @@ export async function loadInstrument(
     onBatch(`${m.instrument}:${kind}`, refs);
   }
   const tails = new TailService(new Map(entries.map((e) => [e.id, e])), bytes, decode, convert, sendTail);
-  const prefetch = async () => { for (const e of entries) if (e.tail) await bytes(e.tail).catch(() => {}); };
+  const prefetch = async (onP: (done: number, total: number) => void) => {
+    const list = entries.filter((e) => e.tail);
+    let n = 0;
+    for (const e of list) { await bytes(e.tail!).catch(() => {}); onP(++n, list.length); }
+  };
   return { manifest: m, tails, prefetch };
 }

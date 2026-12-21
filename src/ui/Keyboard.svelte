@@ -28,14 +28,27 @@
     const band = 6, kh = h - band;
     for (const k of rects) {
       const col = zoneColor(k.note) ?? LAYER_COLORS[0];
+      const lit = on.has(k.note);
       if (!k.black) {
-        c.fillStyle = col; c.globalAlpha = preset.zones.length ? 0.9 : 0.35;
-        c.fillRect(k.x, 0, k.w, band); c.globalAlpha = 1;
+        c.globalAlpha = preset.zones.length ? 1 : 0.35;
+        c.fillStyle = col; c.fillRect(k.x, 0, k.w, band - 2); c.globalAlpha = 1;
+        const y = band + (lit ? 2 : 0), hh = kh - 1 - (lit ? 2 : 0);
+        if (lit) {
+          const g = c.createLinearGradient(0, y, 0, y + hh);
+          g.addColorStop(0, '#fff6f3'); g.addColorStop(1, col);
+          c.fillStyle = g;
+        } else c.fillStyle = '#f6e6e1';
+        roundRect(c, k.x + 1, y, k.w - 2, hh, 5);
+      } else {
+        const hh = k.h - band - (lit ? 2 : 0);
+        c.fillStyle = lit ? col : '#140609';
+        roundRect(c, k.x, band, k.w, hh, 4);
+        if (!lit) { c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(k.x + 3, band + 2, k.w - 6, hh * 0.7); }
       }
-      c.fillStyle = on.has(k.note) ? col : k.black ? '#0b0b0c' : '#e9e6df';
-      c.fillRect(k.x + 1, band + 1, k.w - 2, (k.black ? k.h - band : kh) - 2);
-      if (on.has(k.note) && !k.black) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(k.x + 1, band + kh - 8, k.w - 2, 6); }
     }
+  }
+  function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+    c.beginPath(); c.roundRect(x, y, w, h, [0, 0, r, r]); c.fill();
   }
   const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
 

@@ -1,13 +1,13 @@
 {
-  "name": "LCA Stage",
-  "short_name": "LCA Stage",
+  "name": "Teklas",
+  "short_name": "Teklas",
   "description": "Teclado de palco para louvor: piano, camadas e split pelo teclado USB-MIDI.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#111214",
-  "theme_color": "#111214",
+  "background_color": "#1b0b10",
+  "theme_color": "#1b0b10",
   "lang": "pt-BR",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },

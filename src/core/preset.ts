@@ -1,6 +1,6 @@
 import type { Layer, Preset, VelocityCurve, Zone } from './types';
 
-export const LAYER_COLORS = ['#ff6b3d', '#3dc6ff', '#c8ff3d', '#ff3d9a'];
+export const LAYER_COLORS = ['#ff2b45', '#e7c27d', '#8e9bff', '#7ed6c0'];
 
 export function defaultLayer(id: number): Layer {
   return {

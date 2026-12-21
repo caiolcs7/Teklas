@@ -1,4 +1,4 @@
-# Roteiro de teste do MVP com o PSR-E353
+# Roteiro de teste do Teklas com o PSR-E353
 
 Faça uma vez no notebook Windows (Chrome ou Edge) e outra no Android (Chrome, cabo OTG).
 Antes: teclado ligado e cabo USB conectado ao PC ou ao celular. Volume do sistema em 50%.
@@ -14,7 +14,10 @@ Antes: teclado ligado e cabo USB conectado ao PC ou ao celular. Volume do sistem
 | 7 | "Definir divisão" e tocar B3 | Duas camadas; cada lado do teclado toca a sua | | |
 | 8 | Barra de espaço (PC) ou botão PÂNICO | Tudo silencia | | |
 | 9 | Instalar (ícone na barra do navegador), fechar, ligar o modo avião e abrir | Abre e toca normalmente | | |
-| 10 | Ver a latência no topo | Menor que 20 ms no Windows | | |
+| 10 | Ver a latência no topo (total, MIDI e saída) | Total menor que 20 ms no Windows | | |
+| 11 | Segurar um acorde com pedal por 20 s | Decai até o fim natural, sem cortar | | |
+| 12 | Trocar de preset (setas do PC ou botão) com notas soando | Notas antigas continuam iguais; as novas saem no som novo, sem atraso | | |
+| 13 | Mexer no fader com um acorde segurado | O volume muda suave, sem estalo | | |
 
 Anote valores e problemas em cada célula. Se o item 10 passar de 20 ms no Windows, informe o modelo da
 placa de som ou interface: o próximo passo é testar com uma interface de áudio USB.

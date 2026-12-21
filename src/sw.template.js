@@ -1,4 +1,4 @@
-// Service Worker do LCA Stage. Versão e lista do shell são injetadas no build (vite.config.ts).
+// Service Worker do Teklas. Versão e lista do shell são injetadas no build (vite.config.ts).
 const VERSION = '__VERSION__';
 const SHELL = `shell-${VERSION}`;
 const ASSETS = __ASSETS__;
