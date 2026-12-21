@@ -1,6 +1,6 @@
-import type { Layer, Preset, VelocityCurve, Zone } from './types';
+import type { Layer, Preset, Tone, VelocityCurve, Zone } from './types';
 
-export const LAYER_COLORS = ['#ff2b45', '#e7c27d', '#8e9bff', '#7ed6c0'];
+export const LAYER_COLORS = ['#e3242f', '#e3a83b', '#a7ccd6', '#f3b6ae'];
 
 export function defaultLayer(id: number): Layer {
   return {
@@ -9,10 +9,12 @@ export function defaultLayer(id: number): Layer {
   };
 }
 
+export const defaultTone = (): Tone => ({ bright: 0, body: 0, room: 0.35, size: 0.45, comp: 0.5 });
+
 export function defaultPreset(): Preset {
   return {
     schema: 1, id: 'default', name: 'Piano de palco', layers: [defaultLayer(0)],
-    zones: [], globalTranspose: 0, velocityCurve: 'normal', masterVolume: 0.9,
+    zones: [], globalTranspose: 0, velocityCurve: 'normal', masterVolume: 0.9, tone: defaultTone(),
   };
 }
 
@@ -47,6 +49,8 @@ export function validatePreset(x: unknown): Preset {
       zoneId: typeof l.zoneId === 'number' && zones.some((z) => z.id === l.zoneId) ? l.zoneId : null,
     };
   });
+  const t0 = defaultTone();
+  const tone = (k: keyof Tone, lo: number) => clamp(o.tone?.[k], lo, 1, t0[k]);
   return {
     schema: 1,
     id: typeof o.id === 'string' ? o.id : 'default',
@@ -55,5 +59,6 @@ export function validatePreset(x: unknown): Preset {
     globalTranspose: Math.round(clamp(o.globalTranspose, -12, 12, 0)),
     velocityCurve: CURVES.includes(o.velocityCurve as VelocityCurve) ? (o.velocityCurve as VelocityCurve) : 'normal',
     masterVolume: clamp(o.masterVolume, 0, 1, 0.9),
+    tone: { bright: tone('bright', -1), body: tone('body', -1), room: tone('room', 0), size: tone('size', 0), comp: tone('comp', 0) },
   };
 }

@@ -74,21 +74,26 @@ export async function loadSet(
   convert: Convert = syncConvert,
 ): Promise<void> {
   const order = loadOrder(entries);
-  let batch: SampleRef[] = [], cur = order[0]?.velLow, n = 0;
-  for (const e of order) {
-    if (e.velLow !== cur) { onBatch(batch); batch = []; cur = e.velLow; }
+  let n = 0;
+  const one = async (e: ManifestEntry): Promise<SampleRef> => {
     const ab = await decode(await bytes(e.head));
     const r = ab.sampleRate / 48000;
     const head = await convert(channels(ab));
     const headFrames = head[0].length;
-    const tailStart = e.tail ? Math.round(e.tailStart * r) : headFrames;
-    batch.push({
-      id: e.id, root: e.root, velLow: e.velLow, velHigh: e.velHigh, tune: e.tune, rate: ab.sampleRate,
-      head, headFrames, tailStart, totalFrames: e.tail ? Math.round(e.totalFrames * r) : headFrames, tail: null,
-    });
     onProgress(++n, order.length);
+    return {
+      id: e.id, root: e.root, velLow: e.velLow, velHigh: e.velHigh, tune: e.tune, gl: e.gl, gr: e.gr, lag: e.lag, rate: ab.sampleRate,
+      head, headFrames, tailStart: e.tail ? Math.round(e.tailStart * r) : headFrames,
+      totalFrames: e.tail ? Math.round(e.totalFrames * r) : headFrames, tail: null,
+    };
+  };
+  // uma camada por vez, 4 arquivos em paralelo: a primeira fica pronta (e tocando) rápido
+  for (let i = 0; i < order.length;) {
+    let j = i; while (j < order.length && order[j].velLow === order[i].velLow) j++;
+    const list = order.slice(i, j), out: SampleRef[] = Array(list.length); let k = 0;
+    await Promise.all([0, 1, 2, 3].map(async () => { while (k < list.length) { const x = k++; out[x] = await one(list[x]); } }));
+    onBatch(out); i = j;
   }
-  if (batch.length) onBatch(batch);
 }
 
 const OV48 = 4800; // sobreposição de 100 ms usada no pipeline (48 kHz)

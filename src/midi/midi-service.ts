@@ -1,4 +1,5 @@
-export type MidiStatus = { connected: boolean; name: string | null };
+/** blocked: o navegador negou (ou ainda não deu) a permissão de MIDI */
+export type MidiStatus = { connected: boolean; name: string | null; blocked?: boolean };
 
 const PREFERRED = /psr|digital keyboard|yamaha/i;
 
@@ -15,7 +16,7 @@ export class MidiService {
     onDisconnect: () => void,
   ): Promise<void> {
     let acc: MIDIAccess;
-    try { acc = await this.access(); } catch { onStatus({ connected: false, name: null }); return; }
+    try { acc = await this.access(); } catch { onStatus({ connected: false, name: null, blocked: true }); return; }
 
     const status = () => {
       const all = [...this.names.values()];

@@ -7,6 +7,8 @@ export type EngineOptions = { lowLatency: boolean; quality: Quality };
 /** Wrapper na thread principal: só repassa mensagens ao worklet. */
 export class AudioEngine {
   private notesCb: (n: number[]) => void = () => {};
+  /** falhas de áudio percebidas no aparelho (total da sessão) */
+  dropoutCb: (n: number) => void = () => {};
   needCb: (id: string) => void = () => {};
   /** tempo de ida do MIDI até o worklet processar (ms), média móvel */
   midiMs = 0;
@@ -17,6 +19,7 @@ export class AudioEngine {
     node.port.onmessage = (e) => {
       const m = e.data;
       if (m.t === 'notes') this.notesCb(m.on);
+      else if (m.t === 'dropout') this.dropoutCb(m.n);
       else if (m.t === 'need') this.needCb(m.id);
       else if (m.t === 'pong') {
         const t0 = this.pings.get(m.id);
@@ -31,7 +34,8 @@ export class AudioEngine {
     // latencyHint 0 pede o menor buffer que o aparelho aceita
     const ctx = new AudioContext({ latencyHint: o.lowLatency ? 0 : 'interactive' });
     await ctx.audioWorklet.addModule(workletUrl);
-    const maxVoices = (navigator.hardwareConcurrency ?? 8) <= 4 ? 48 : 96;
+    // ponto de partida; o LoadGuard ajusta pelo custo medido no aparelho
+    const maxVoices = o.quality === 'leve' ? 48 : 96;
     // orçamento de caudas na memória: ~160 MB (alta) ou ~64 MB (leve) em Int16 estéreo
     const tailBudget = ((o.quality === 'alta' ? 160 : 64) * 1024 * 1024) / 4;
     const node = new AudioWorkletNode(ctx, 'teklas-engine', {
@@ -76,6 +80,7 @@ export class AudioEngine {
   tailFailed(id: string): void { this.node.port.postMessage({ t: 'tailFailed', id }); }
   /** volume e pan ao vivo, sem passar pelo preset (arrastar fader) */
   gain(layerId: number, vol: number, pan: number): void { this.node.port.postMessage({ t: 'gain', layerId, vol, pan }); }
+  setMono(on: boolean): void { this.node.port.postMessage({ t: 'mono', on }); }
   panic(): void { this.node.port.postMessage({ t: 'panic' }); }
   outputMs(): number { return ((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000; }
   onNotes(cb: (n: number[]) => void): void { this.notesCb = cb; }

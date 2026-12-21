@@ -38,26 +38,24 @@
     aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(shown * 100)}
     onpointerdown={down} onpointermove={(e) => dragging && fromPointer(e)}
     onpointerup={up} onpointercancel={up} onkeydown={key}>
-    <div class="fill"></div>
+    <div class="fill"></div><div class="ticks"></div>
     <div class="cap"><i></i></div>
   </div>
   <output>{fmt(shown)}</output>
 </div>
 
 <style>
-  .fader { display: grid; justify-items: center; gap: 6px; height: 100%; grid-template-rows: 1fr auto; }
-  .track { position: relative; width: 56px; height: 100%; min-height: var(--fader-min, 120px); border-radius: 14px; touch-action: none;
-    background: linear-gradient(var(--night), var(--night)) center / 4px 100% no-repeat, var(--merlot-2);
-    box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; cursor: ns-resize; }
-  .fill { position: absolute; inset: 0; background: linear-gradient(to top, color-mix(in oklab, var(--c) 55%, transparent), transparent);
-    transform-origin: bottom; transform: scaleY(var(--v)); transition: transform .45s var(--spring); }
-  .cap { position: absolute; left: 6px; right: 6px; bottom: 0; height: 26px; border-radius: 9px;
-    background: linear-gradient(#fff2ee, #e9d3cd); box-shadow: 0 6px 14px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.25);
-    display: grid; place-items: center;
-    transform: translateY(calc(var(--v) * (26px - 100cqh)));
-    transition: transform .45s var(--spring); }
-  .track { container-type: size; }
-  .cap i { width: 60%; height: 3px; border-radius: 2px; background: var(--c); }
+  .fader { display: grid; justify-items: center; gap: 6px; height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
+  .track { position: relative; width: 56px; height: 100%; min-height: var(--fader-min, 140px); touch-action: none; container-type: size; cursor: ns-resize; }
+  .track::before { content: ''; position: absolute; left: 25px; width: 6px; top: 13px; bottom: 13px; background: var(--key); }
+  .fill { position: absolute; left: 25px; width: 6px; top: 13px; bottom: 13px; background: var(--c); transform-origin: bottom; transform: scaleY(var(--v)); }
+  .ticks { position: absolute; left: 6px; right: 6px; top: 13px; bottom: 13px; opacity: .8;
+    background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 25% / 100% 1px no-repeat,
+      linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 75% / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 100% / 100% 1px no-repeat; }
+  .cap { position: absolute; left: 4px; right: 4px; bottom: 0; height: 26px; background: var(--ink); border-radius: 2px; display: grid; align-items: center;
+    transform: translateY(calc(var(--v) * (26px - 100cqh))); }
+  .cap i { height: 4px; background: var(--c); }
+  .fill, .cap { transition: transform .26s cubic-bezier(.3, 1.35, .6, 1); }
   .dragging .fill, .dragging .cap { transition: none; }
-  output { font: 600 15px var(--ui); font-variant-numeric: tabular-nums; color: var(--dust); }
+  output { font: 700 16px var(--f); font-variant-numeric: tabular-nums; color: var(--ink); }
 </style>

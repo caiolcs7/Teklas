@@ -29,26 +29,16 @@
     for (const k of rects) {
       const col = zoneColor(k.note) ?? LAYER_COLORS[0];
       const lit = on.has(k.note);
+      const y = band + (lit ? 3 : 0); // tecla pressionada desce
       if (!k.black) {
-        c.globalAlpha = preset.zones.length ? 1 : 0.35;
-        c.fillStyle = col; c.fillRect(k.x, 0, k.w, band - 2); c.globalAlpha = 1;
-        const y = band + (lit ? 2 : 0), hh = kh - 1 - (lit ? 2 : 0);
-        if (lit) {
-          const g = c.createLinearGradient(0, y, 0, y + hh);
-          g.addColorStop(0, '#fff6f3'); g.addColorStop(1, col);
-          c.fillStyle = g;
-        } else c.fillStyle = '#f6e6e1';
-        roundRect(c, k.x + 1, y, k.w - 2, hh, 5);
+        c.fillStyle = preset.zones.length ? col : '#35494a'; c.fillRect(k.x, 0, k.w, band - 2);
+        c.fillStyle = lit ? col : '#edf1ec'; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - (lit ? 3 : 0));
+        if (!lit) { c.fillStyle = '#b9c4c1'; c.fillRect(k.x + 0.5, h - 4, k.w - 1.5, 4); }
       } else {
-        const hh = k.h - band - (lit ? 2 : 0);
-        c.fillStyle = lit ? col : '#140609';
-        roundRect(c, k.x, band, k.w, hh, 4);
-        if (!lit) { c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(k.x + 3, band + 2, k.w - 6, hh * 0.7); }
+        c.fillStyle = '#0f1b1c'; c.fillRect(k.x - 1, band, k.w + 2, k.h - band + 1);
+        c.fillStyle = lit ? col : '#22282a'; c.fillRect(k.x, y, k.w, k.h - band - (lit ? 0 : 5));
       }
     }
-  }
-  function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-    c.beginPath(); c.roundRect(x, y, w, h, [0, 0, r, r]); c.fill();
   }
   const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
 

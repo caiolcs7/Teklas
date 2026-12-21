@@ -8,6 +8,8 @@ export type SampleRef = {
   velLow: number;
   velHigh: number;
   tune?: number; // cents
+  /** calibração: ganho por canal e atraso do canal direito em frames (alinha os microfones; mono sem cancelamento) */
+  gl?: number; gr?: number; lag?: number;
   rate: number;
   head: Int16Array[]; // [L, R]
   headFrames: number;
@@ -21,6 +23,7 @@ export type SampleRef = {
 
 export type ManifestEntry = {
   id: string; root: number; velLow: number; velHigh: number; tune: number;
+  gl?: number; gr?: number; lag?: number;
   head: string; tail: string | null; headFrames: number; tailStart: number; totalFrames: number;
   /** resto da cauda, depois dos primeiros segundos (null se a cauda é curta) */
   tail2?: string | null; tail2Start?: number;

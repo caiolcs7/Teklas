@@ -8,30 +8,35 @@ export class VoiceManager {
   private key: (string | null)[];
   private t: number[];
   private sustain = false;
+  /** teto dinâmico: o motor baixa quando o aparelho não dá conta */
+  limit: number;
 
   constructor(readonly maxVoices: number) {
     this.st = Array(maxVoices).fill('free');
     this.key = Array(maxVoices).fill(null);
     this.t = Array(maxVoices).fill(0);
+    this.limit = maxVoices;
   }
 
   state(v: number): VoiceState { return this.st[v]; }
 
-  /** Voz para `key`; `stolen` precisa de fade rápido; `released` entra em release normal. */
-  noteOn(key: string, t: number): { voice: number; stolen: number | null; released: number[] } {
+  /** Rouba a voz mais baixa (por `level`) ou, sem ele, a mais antiga. Voz para `key`; `stolen` precisa de fade rápido; `released` entra em release normal. */
+  noteOn(key: string, t: number, level?: (v: number) => number): { voice: number; stolen: number | null; released: number[] } {
     const released: number[] = [];
     for (let i = 0; i < this.maxVoices; i++) {
       if (this.key[i] === key && (this.st[i] === 'held' || this.st[i] === 'sustained')) {
         this.st[i] = 'release'; released.push(i);
       }
     }
-    let voice = this.st.indexOf('free');
+    let used = 0;
+    for (const x of this.st) if (x !== 'free') used++;
+    let voice = used < this.limit ? this.st.indexOf('free') : -1;
     let stolen: number | null = null;
     if (voice < 0) {
       for (const s of STEAL_ORDER) {
         let best = -1;
         for (let i = 0; i < this.maxVoices; i++) {
-          if (this.st[i] === s && (best < 0 || this.t[i] < this.t[best])) best = i;
+          if (this.st[i] === s && (best < 0 || (level ? level(i) < level(best) : this.t[i] < this.t[best]))) best = i;
         }
         if (best >= 0) { voice = best; break; }
       }

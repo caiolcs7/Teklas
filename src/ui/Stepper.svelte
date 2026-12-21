@@ -11,13 +11,11 @@
 </div>
 
 <style>
-  .st { display: grid; grid-template-columns: 4.5em 44px minmax(3ch, 1fr) 44px; align-items: center; gap: 6px; }
-  .lb { color: var(--dust); font-size: 14px; }
-  output { text-align: center; font: 600 18px var(--ui); font-variant-numeric: tabular-nums; animation: pop .28s var(--spring); }
-  output.pos { color: var(--champagne); } output.neg { color: var(--periwinkle); }
-  button { height: 44px; border-radius: 12px; border: 0; background: var(--merlot-2); box-shadow: inset 0 0 0 1px var(--line);
-    font-size: 22px; line-height: 1; transition: transform .12s var(--out), background .2s; }
-  button:active { transform: scale(.92); background: var(--line); }
-  button:disabled { opacity: .3; }
-  @keyframes pop { from { transform: scale(.7); opacity: .4; } }
+  .st { display: grid; grid-template-columns: 4.6em 44px minmax(3ch, 1fr) 44px; align-items: center; }
+  .lb { color: var(--mut); font-size: 15px; }
+  output { height: 44px; display: grid; place-items: center; background: var(--key); font: 700 20px var(--f); font-variant-numeric: tabular-nums; }
+  button { height: 44px; border: 0; background: var(--key); font: 700 22px/1 var(--f); }
+  button:first-of-type { border-radius: 3px 0 0 3px; } button:last-of-type { border-radius: 0 3px 3px 0; }
+  button:active { background: var(--ink); color: var(--bg); }
+  button:disabled { color: var(--mut); opacity: .5; }
 </style>

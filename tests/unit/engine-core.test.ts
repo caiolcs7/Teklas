@@ -10,7 +10,7 @@ const dc = (): SampleRef[] => {
 };
 const u = (...b: number[]) => new Uint8Array(b);
 const mk = () => {
-  const e = new EngineCore(SR, 16);
+  const e = new EngineCore(SR, 16, undefined, true);
   e.message({ t: 'preset', p: defaultPreset() });
   e.message({ t: 'samples', instrument: 'salamander', s: dc() });
   return e;
@@ -301,5 +301,34 @@ describe('EngineCore revisão 2', () => {
     e.message({ t: 'gain', layerId: 0, vol: 0.4, pan: 0 });
     const L = blocks(e, 40);
     expect(L.at(-1)! / a).toBeLessThan(0.6);
+  });
+});
+
+describe('EngineCore musicalidade', () => {
+  const env = (id: string, root: number, a: number) => { const d = new Int16Array(SR * 2).fill(a); return staticSample(id, root, [d, d], SR); };
+  it('sem vozes livres, sacrifica a mais baixa e preserva o baixo sustentado', () => {
+    const e = new EngineCore(SR, 3, undefined, true);
+    e.message({ t: 'preset', p: defaultPreset() });
+    e.message({ t: 'samples', instrument: 'salamander', s: [env('grave', 36, 16000), env('fraca', 60, 300), env('media', 72, 6000), env('nova', 84, 6000)] });
+    e.message({ t: 'midi', d: u(0xb0, 64, 127) });
+    for (const n of [36, 60, 72]) { e.message({ t: 'midi', d: u(0x90, n, 100) }); e.message({ t: 'midi', d: u(0x80, n, 0) }); }
+    const before = blocks(e, 40).at(-1)!;
+    e.message({ t: 'midi', d: u(0x90, 84, 100) });
+    const after = blocks(e, 40).at(-1)!;
+    expect(after).toBeGreaterThan(before * 0.98); // o grave continua; só a fraca saiu
+  });
+  it('teto de vozes dinâmico limita sem corte seco', () => {
+    const e = new EngineCore(SR, 32); e.message({ t: 'preset', p: defaultPreset() }); e.message({ t: 'samples', instrument: 'salamander', s: dc() });
+    e.setVoiceLimit(8); e.message({ t: 'midi', d: u(0xb0, 64, 127) });
+    for (let n = 40; n < 70; n++) e.message({ t: 'midi', d: u(0x90, n, 90) });
+    blocks(e, 10); expect(e.activeVoices()).toBeLessThanOrEqual(8); expect(e.stats.hardStops).toBe(0);
+  });
+  it('calibração: ganho por canal e atraso entre microfones são aplicados', () => {
+    const e = new EngineCore(SR, 4, undefined, true); e.message({ t: 'preset', p: defaultPreset() });
+    const L = new Int16Array(4800), R = new Int16Array(4800); for (let i = 0; i < 4700; i++) { L[i] = Math.sin(i / 7) * 9000; R[i + 40] = Math.sin(i / 7) * 4500; }
+    e.message({ t: 'samples', instrument: 'salamander', s: [{ ...staticSample('x', 60, [L, R], SR), gl: 1, gr: 2, lag: 40 }] });
+    e.message({ t: 'midi', d: u(0x90, 60, 127) });
+    const l = new Float32Array(128), r = new Float32Array(128); for (let i = 0; i < 5; i++) e.process(l, r);
+    for (let i = 0; i < 128; i++) expect(r[i]).toBeCloseTo(l[i], 3);
   });
 });

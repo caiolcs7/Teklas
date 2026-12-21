@@ -1,39 +1,24 @@
-@import '@fontsource-variable/unbounded/wght.css';
-@import '@fontsource/barlow-semi-condensed/latin-400.css';
-@import '@fontsource/barlow-semi-condensed/latin-500.css';
-@import '@fontsource/barlow-semi-condensed/latin-600.css';
+@import '@fontsource-variable/archivo/wdth.css';
 
+/* Teklas: impressão chapada em vermelho sobre petróleo. Sem brilho, sem desfoque, sem degradê, cantos quase retos. */
 :root {
-  --night: #1b0b10;      /* fundo: vinho quase preto */
-  --merlot: #2a1118;     /* painéis */
-  --merlot-2: #371620;   /* painéis elevados, teclas de controle */
-  --line: #4a1e28;
-  --red: #ff2b45;        /* cor principal */
-  --red-deep: #c4122c;
-  --porcelain: #fbede8;  /* texto */
-  --dust: #b48a93;       /* texto secundário */
-  --champagne: #e7c27d;
-  --periwinkle: #8e9bff;
-  --seaglass: #7ed6c0;
-  --display: 'Unbounded Variable', 'Bahnschrift', sans-serif;
-  --ui: 'Barlow Semi Condensed', 'Bahnschrift', 'Roboto Condensed', sans-serif-condensed, system-ui, sans-serif;
-  --spring: cubic-bezier(.34, 1.4, .64, 1);
-  --out: cubic-bezier(.2, .8, .2, 1);
+  --bg: #0f1b1c;     /* petróleo escuro */
+  --key: #213435;    /* controles */
+  --line: #35494a;
+  --ink: #edf1ec;
+  --mut: #9db0ad;
+  --red: #e3242f;    /* cor principal */
+  --red-2: #b0141e;  /* controles sobre o vermelho */
+  --ochre: #e3a83b;
+  --f: 'Archivo Variable', 'Bahnschrift', 'Roboto', sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--night); color: var(--porcelain); overscroll-behavior: none; }
-body {
-  font: 500 16px/1.35 var(--ui);
-  background:
-    radial-gradient(120% 70% at 85% -10%, rgba(255, 43, 69, .16), transparent 60%),
-    radial-gradient(80% 60% at -10% 110%, rgba(142, 155, 255, .07), transparent 60%),
-    var(--night);
-  background-attachment: fixed;
-}
-button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-:focus-visible { outline: 2px solid var(--champagne); outline-offset: 2px; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overscroll-behavior: none; }
+body { font: 500 16px/1.35 var(--f); font-stretch: 88%; user-select: none; -webkit-user-select: none; }
+button, input, select { font: inherit; font-stretch: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--ochre); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }

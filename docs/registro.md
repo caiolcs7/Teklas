@@ -13,3 +13,9 @@
 - 2026-12-21: piano em 16 camadas (8 no modo leve), duração natural com streaming cabeça (1 s) + cauda sob demanda, silêncio inicial cortado (~6,6 ms a menos), Opus 256 kbps, sons de soltura de tecla e de pedal.
 - 2026-12-21: faders agem em notas soando (bus por camada); trocar de preset não altera notas que já soam.
 - 2026-12-21: latência mínima ligada por padrão (latencyHint 0); "tempo preciso" opcional (+2,7 ms fixos, sem variação).
+- 2026-12-21: piano calibrado por medição (tools/calibrate.ts): nível igual entre teclas, microfones alinhados por tecla (compatível com mono), afinação própria; rodar depois de scripts/build-salamander.mjs.
+- 2026-12-21: master no worklet sem look-ahead: equalização, compressor suave, ambiência (rede de atrasos) e limiter. Referência: toque normal em -17,7 LUFS, picos em -1 dB (tools/measure-mix.ts).
+- 2026-12-21: brilho escolhe a camada da gravação (nível calibrado separado do timbre); dinâmica de 24 dB.
+- 2026-12-21: quatro pianos de fábrica: palco, igreja, com banda, oração.
+- 2026-12-21: proteção automática para aparelho lento: mede o custo no aparelho, reduz vozes (sacrifica a mais baixa) e troca o buffer na próxima abertura após 3 falhas.
+- 2026-12-21: visual refeito a pedido: chapado, sem brilho, desfoque ou degradê. Vermelho #E3242F sobre petróleo #0F1B1C, ocre #E3A83B, gelo #A7CCD6, rosa #F3B6AE; fonte Archivo. Substitui a identidade anterior.

@@ -18,6 +18,9 @@ Antes: teclado ligado e cabo USB conectado ao PC ou ao celular. Volume do sistem
 | 11 | Segurar um acorde com pedal por 20 s | Decai até o fim natural, sem cortar | | |
 | 12 | Trocar de preset (setas do PC ou botão) com notas soando | Notas antigas continuam iguais; as novas saem no som novo, sem atraso | | |
 | 13 | Mexer no fader com um acorde segurado | O volume muda suave, sem estalo | | |
+| 14 | Tocar todas as teclas uma a uma com a mesma força | Volume igual de uma tecla para a outra | | |
+| 15 | Ligar numa caixa só (mono), com "Saída mono" em Ajustes | Nenhuma nota some ou fica fraca | | |
+| 16 | Celular antigo: 5 minutos com pedal e acordes cheios | Sem estalos (o app reduz vozes sozinho) | | |
 
 Anote valores e problemas em cada célula. Se o item 10 passar de 20 ms no Windows, informe o modelo da
 placa de som ou interface: o próximo passo é testar com uma interface de áudio USB.

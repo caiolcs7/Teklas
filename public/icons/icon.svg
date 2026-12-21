@@ -1,12 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs><radialGradient id="g" cx="70%" cy="10%" r="90%"><stop offset="0" stop-color="#5a1422"/><stop offset="1" stop-color="#1b0b10"/></radialGradient>
-<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff2b45"/><stop offset="1" stop-color="#c4122c"/></linearGradient></defs>
-<rect width="512" height="512" fill="url(#g)"/>
-<g transform="translate(104 136)">
-<rect x="0" y="0" width="304" height="240" rx="26" fill="#f6e6e1"/>
-<g fill="#1b0b10"><rect x="73" y="0" width="6" height="240"/><rect x="149" y="0" width="6" height="240"/><rect x="225" y="0" width="6" height="240"/></g>
-<rect x="50" y="0" width="52" height="140" rx="10" fill="#1b0b10"/>
-<rect x="126" y="0" width="52" height="150" rx="10" fill="url(#r)"/>
-<rect x="202" y="0" width="52" height="140" rx="10" fill="#1b0b10"/>
-</g>
-</svg>
+<rect width="512" height="512" fill="#e3242f"/>
+<g transform="translate(112 112)"><path fill="#edf1ec" d="M0 0h92v288H0zM98 0h92v288H98zM196 0h92v288h-92z"/>
+<path fill="#0f1b1c" d="M62 0h66v176H62zM160 0h66v176h-66z"/></g></svg>

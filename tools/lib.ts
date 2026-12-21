@@ -1,0 +1,58 @@
+// Apoio às medições: decodifica os samples publicados e roda o motor real fora do navegador.
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { toInt16 } from '../src/samples/convert';
+import { staticSample, type Manifest, type ManifestEntry, type SampleRef } from '../src/samples/manifest';
+
+export const SR = 48000;
+const DIR = 'public/samples/salamander';
+export const manifest: Manifest = JSON.parse(readFileSync(`${DIR}/manifest.json`, 'utf8'));
+
+export function decode(file: string): Float32Array[] {
+  const b = execFileSync('ffmpeg', ['-v', 'error', '-i', `${DIR}/${file}`, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
+  const x = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  const n = x.length / 2, L = new Float32Array(n), R = new Float32Array(n);
+  for (let i = 0; i < n; i++) { L[i] = x[2 * i]; R[i] = x[2 * i + 1]; }
+  return [L, R];
+}
+/** só a cabeça (1 s) como sample estático */
+export function headRef(e: ManifestEntry): SampleRef {
+  return { ...staticSample(e.id, e.root, decode(e.head).map(toInt16), SR), velLow: e.velLow, velHigh: e.velHigh, tune: e.tune };
+}
+/** cabeça + primeira parte da cauda, emendadas (4 s) */
+export function longRef(e: ManifestEntry): SampleRef {
+  const h = decode(e.head), t = e.tail ? decode(e.tail) : null;
+  const full = h.map((c, k) => {
+    if (!t) return c;
+    const out = new Float32Array(e.tailStart + t[k].length);
+    out.set(c);
+    for (let i = 0; i < t[k].length; i++) {
+      const p = e.tailStart + i, w = Math.min(1, i / (e.headFrames - e.tailStart));
+      out[p] = (p < c.length ? c[p] * (1 - w) : 0) + t[k][i] * w;
+    }
+    return out;
+  });
+  return { ...staticSample(e.id, e.root, full.map(toInt16), SR), velLow: e.velLow, velHigh: e.velHigh, tune: e.tune };
+}
+export const db = (x: number) => 20 * Math.log10(x + 1e-12);
+export function rms(x: Float32Array, a = 0, b = x.length): number { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); }
+
+/** FFT radix-2 in-place */
+export function fft(re: Float64Array, im: Float64Array): void {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = (-2 * Math.PI) / len;
+    for (let i = 0; i < n; i += len) for (let k = 0; k < len / 2; k++) {
+      const c = Math.cos(a * k), s = Math.sin(a * k), p = i + k, q = p + len / 2;
+      const xr = re[q] * c - im[q] * s, xi = re[q] * s + im[q] * c;
+      re[q] = re[p] - xr; im[q] = im[p] - xi; re[p] += xr; im[p] += xi;
+    }
+  }
+}
+export function power(x: Float32Array, at: number, n: number): Float64Array {
+  const re = new Float64Array(n), im = new Float64Array(n);
+  for (let i = 0; i < n; i++) re[i] = (x[at + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
+  fft(re, im);
+  return Float64Array.from({ length: n / 2 }, (_, i) => re[i] ** 2 + im[i] ** 2);
+}

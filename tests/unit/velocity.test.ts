@@ -25,11 +25,11 @@ describe('velocity', () => {
   });
 });
 
-import { sfzVelGain } from '../../src/core/velocity';
-describe('sfzVelGain', () => {
-  it('amp_veltrack 73% como no SFZ do Salamander', () => {
-    expect(sfzVelGain(127, 0.73)).toBeCloseTo(1, 6);
-    expect(sfzVelGain(1, 0.73)).toBeCloseTo(0.27, 2);
-    expect(sfzVelGain(64, 0.73)).toBeCloseTo(0.27 + 0.73 * (64 / 127) ** 2, 6);
+import { stageVelGain } from '../../src/core/velocity';
+describe('stageVelGain', () => {
+  it('24 dB contínuos, sem degraus', () => {
+    expect(stageVelGain(127)).toBe(1);
+    expect(20 * Math.log10(stageVelGain(1))).toBeCloseTo(-23.8, 0);
+    for (let v = 2; v <= 127; v++) { const d = 20 * Math.log10(stageVelGain(v) / stageVelGain(v - 1)); expect(d).toBeGreaterThan(0); expect(d).toBeLessThan(0.3); }
   });
 });

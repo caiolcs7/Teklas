@@ -1,10 +1,10 @@
 import { parseMidi, route } from '../core/router';
-import { sfzVelGain } from '../core/velocity';
+import { stageVelGain } from '../core/velocity';
 import type { Preset } from '../core/types';
 import { pickSample, type SampleRef } from '../samples/manifest';
 import { SamplerVoice } from './sampler-voice';
 import { VoiceManager } from './voice-manager';
-import { Limiter } from './limiter';
+import { Master } from './master';
 import { Bus } from './bus';
 
 export type EngineMsg =
@@ -16,6 +16,7 @@ export type EngineMsg =
   | { t: 'gain'; layerId: number; vol: number; pan: number }
   | { t: 'timing'; precise: boolean }
   | { t: 'ping'; id: number }
+  | { t: 'mono'; on: boolean }
   | { t: 'panic' };
 
 export type EngineOut =
@@ -23,9 +24,8 @@ export type EngineOut =
   | { t: 'dropped'; id: string }
   | { t: 'pong'; id: number };
 
-const VELTRACK = 0.73;
-/** -6 dB de folga no master: acorde cheio com pedal não vive no limiter. */
-const HEADROOM = 0.5;
+/** nível de saída: toque normal perto de -17 LUFS (medido em tools/measure-mix.ts); compressor e limiter seguram os picos */
+const HEADROOM = 2;
 const RELEASE_LEVEL = 0.9;
 const PEDAL_LEVEL = 0.45;
 const FX_VOICES = 24;
@@ -39,6 +39,14 @@ export function releaseFor(note: number): number {
   if (note >= 89) return 6;
   const t = Math.min(1, Math.max(0, (note - 21) / 67));
   return 0.6 - 0.3 * t;
+}
+
+/**
+ * Cor do timbre: como o nível é calibrado, dá para usar uma camada mais (ou menos) brilhante da própria
+ * gravação sem mudar o volume. O pianíssimo quase não se desloca, para continuar macio.
+ */
+export function colorVel(vel: number, bright: number): number {
+  return Math.max(1, Math.min(127, vel + (16 + bright * 22) * Math.min(1, vel / 50)));
 }
 
 export class EngineCore {
@@ -57,7 +65,8 @@ export class EngineCore {
   private busK: number;
   private held = new Map<number, string[]>();
   private clock = 0;
-  private limiter: Limiter;
+  private master: Master;
+  private levelOf = (v: number) => this.voices[v].level * (this.voices[v].bus?.curL ?? 0);
   private outbox: EngineOut[] = [];
   private outSpare: EngineOut[] = [];
   private need = (id: string) => this.outbox.push({ t: 'need', id });
@@ -70,12 +79,12 @@ export class EngineCore {
   notesVersion = 0;
   readonly stats = { hardStops: 0, releaseHits: 0, pedalHits: 0, tailMiss: 0 };
 
-  constructor(private sampleRate: number, maxVoices: number, private tailBudget = sampleRate * 60 * 15) {
+  constructor(private sampleRate: number, maxVoices: number, private tailBudget = sampleRate * 60 * 15, private raw = false) {
     this.vm = new VoiceManager(maxVoices);
     this.voices = Array.from({ length: maxVoices }, () => new SamplerVoice());
     for (let i = 0; i < maxVoices * 2; i++) this.spare.push(new SamplerVoice());
     for (let i = 0; i < FX_VOICES; i++) this.fx.push(new SamplerVoice());
-    this.limiter = new Limiter(sampleRate);
+    this.master = new Master(sampleRate);
     this.busK = 1 - Math.exp(-128 / (0.015 * sampleRate));
   }
 
@@ -91,6 +100,7 @@ export class EngineCore {
         if (!m.precise) { const q = this.queue; this.queue = []; for (const e of q) this.midi(e.d); }
         break;
       case 'ping': this.outbox.push({ t: 'pong', id: m.id }); break;
+      case 'mono': this.master.mono = m.on; break;
       case 'panic': this.panic(); break;
       case 'midi':
         if (this.precise && m.at !== undefined) this.queue.push({ d: m.d, at: m.at });
@@ -108,7 +118,12 @@ export class EngineCore {
     this.outSpare = o;
     return o;
   }
+  /** teto de vozes do momento (proteção contra falhas em aparelho lento) */
+  setVoiceLimit(n: number): void { this.vm.limit = Math.max(8, Math.min(this.voices.length, n)); }
+  get voiceLimit(): number { return this.vm.limit; }
+  get idle(): boolean { return this.master.asleep; }
   sampleCount(instrument: string): number { return this.samples.get(instrument)?.length ?? 0; }
+  activeVoices(): number { let n = 0; for (const v of this.voices) if (v.active) n++; return n; }
   activeNotes(): number[] { return [...this.held.keys()].sort((a, b) => a - b); }
 
   private setPreset(p: Preset): void {
@@ -126,6 +141,7 @@ export class EngineCore {
       if (fresh) b.snap();
     }
     const firstFx = !this.preset;
+    this.master.setTone(p.tone, firstFx);
     this.fxBus.set(p.masterVolume * HEADROOM, 0);
     if (firstFx) this.fxBus.snap();
     this.preset = p;
@@ -192,12 +208,12 @@ export class EngineCore {
       const set = this.samples.get(layer.instrument);
       if (!set?.length) continue;
       const key = `${t.layerId}:${t.note}:${phys}`;
-      const r = this.vm.noteOn(key, this.clock++);
+      const r = this.vm.noteOn(key, this.clock++, this.levelOf);
       this.releaseVoices(r.released, false);
       if (r.stolen !== null) this.toFade(r.stolen);
-      const s = pickSample(set, t.note, t.velocity);
+      const s = pickSample(set, t.note, colorVel(t.velocity, p.tone.bright));
       const v = this.voices[r.voice];
-      v.start(s, t.note, sfzVelGain(t.velocity, VELTRACK), this.buses.get(layer.id)!, this.sampleRate, this.need);
+      v.start(s, t.note, stageVelGain(t.velocity), this.buses.get(layer.id)!, this.sampleRate, this.need);
       v.vel = t.velocity; v.layerId = layer.id; v.inst = layer.instrument;
       if (s.tail) { const f = this.lru.get(s.id)!; this.lru.delete(s.id); this.lru.set(s.id, f); }
       keys.push(key);
@@ -294,7 +310,7 @@ export class EngineCore {
       }
       if (from < n) this.renderAll(outL, outR, from, n);
     }
-    this.limiter.process(outL, outR);
+    if (!this.raw) this.master.process(outL, outR); // raw: só as vozes (medições e testes)
   }
 
   private renderAll(outL: Float32Array, outR: Float32Array, from: number, to: number): void {

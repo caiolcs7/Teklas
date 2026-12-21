@@ -22,7 +22,6 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
-    "@fontsource-variable/unbounded": "^5.3.1",
-    "@fontsource/barlow-semi-condensed": "^5.3.1"
+    "@fontsource-variable/archivo": "^5.3.1"
   }
 }

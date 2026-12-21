@@ -15,6 +15,9 @@ export type Layer = {
 
 export type VelocityCurve = 'soft' | 'normal' | 'hard' | 'fixed';
 
+/** Timbre do preset. bright/body: -1..1 (0 = neutro); room, size, comp: 0..1 */
+export type Tone = { bright: number; body: number; room: number; size: number; comp: number };
+
 export type Preset = {
   schema: 1;
   id: string;
@@ -24,6 +27,7 @@ export type Preset = {
   globalTranspose: number;
   velocityCurve: VelocityCurve;
   masterVolume: number;
+  tone: Tone;
 };
 
 export type MidiEvent =
