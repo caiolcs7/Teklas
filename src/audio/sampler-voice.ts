@@ -19,7 +19,7 @@ export class SamplerVoice {
   start(s: SampleRef, note: number, gain: number, pan: number, ctxRate: number): void {
     this.s = s; this.note = note; this.ctxRate = ctxRate;
     this.pos = 0; this.env = 1; this.relCoef = 1; this.fadeStep = 0;
-    this.inc = 2 ** ((note - s.root) / 12) * (s.rate / ctxRate);
+    this.inc = 2 ** ((note - s.root + (s.tune ?? 0) / 100) / 12) * (s.rate / ctxRate);
     // balance de potência constante: centro em ganho unitário, preserva a imagem estéreo
     this.gL = gain * (pan <= 0 ? 1 : Math.cos((pan * Math.PI) / 2));
     this.gR = gain * (pan >= 0 ? 1 : Math.cos((-pan * Math.PI) / 2));

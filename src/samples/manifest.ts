@@ -5,10 +5,12 @@ export type SampleRef = {
   velHigh: number;
   data: Int16Array[]; // [L, R]
   rate: number;
+  tune?: number; // cents
 };
 
-export type ManifestEntry = { id: string; file: string; root: number; velLow: number; velHigh: number };
-export type Manifest = { version: string; instrument: string; samples: ManifestEntry[] };
+export type ManifestEntry = { id: string; file: string; root: number; velLow: number; velHigh: number; tune: number };
+export type Quality = 'alta' | 'leve';
+export type Manifest = { version: string; instrument: string; credit: string; sets: Record<Quality, ManifestEntry[]> };
 
 /** Camada de velocity que contém `vel` (ou a mais próxima) e, nela, a raiz mais próxima da nota. */
 export function pickSample(samples: SampleRef[], note: number, vel: number): SampleRef {

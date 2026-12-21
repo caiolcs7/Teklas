@@ -1,0 +1,2891 @@
+{
+ "version": "sal3-1",
+ "instrument": "salamander",
+ "credit": "Salamander Grand Piano V3 por Alexander Holm (CC-BY 3.0), retune por Markus Fiedler, SFZ por kinwie. Processado (corte, fade e Opus) para o LCA Stage.",
+ "sets": {
+  "alta": [
+   {
+    "id": "A0v2",
+    "file": "A0v2.ogg",
+    "root": 21,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": 10
+   },
+   {
+    "id": "C1v2",
+    "file": "C1v2.ogg",
+    "root": 24,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": 13
+   },
+   {
+    "id": "D#1v2",
+    "file": "Ds1v2.ogg",
+    "root": 27,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": 11
+   },
+   {
+    "id": "F#1v2",
+    "file": "Fs1v2.ogg",
+    "root": 30,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -3
+   },
+   {
+    "id": "A1v2",
+    "file": "A1v2.ogg",
+    "root": 33,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -9
+   },
+   {
+    "id": "C2v2",
+    "file": "C2v2.ogg",
+    "root": 36,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -9
+   },
+   {
+    "id": "D#2v2",
+    "file": "Ds2v2.ogg",
+    "root": 39,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -11
+   },
+   {
+    "id": "F#2v2",
+    "file": "Fs2v2.ogg",
+    "root": 42,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -7
+   },
+   {
+    "id": "A2v2",
+    "file": "A2v2.ogg",
+    "root": 45,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -4
+   },
+   {
+    "id": "C3v2",
+    "file": "C3v2.ogg",
+    "root": 48,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": 0
+   },
+   {
+    "id": "D#3v2",
+    "file": "Ds3v2.ogg",
+    "root": 51,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -6
+   },
+   {
+    "id": "F#3v2",
+    "file": "Fs3v2.ogg",
+    "root": 54,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -3
+   },
+   {
+    "id": "A3v2",
+    "file": "A3v2.ogg",
+    "root": 57,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -3
+   },
+   {
+    "id": "C4v2",
+    "file": "C4v2.ogg",
+    "root": 60,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -6
+   },
+   {
+    "id": "D#4v2",
+    "file": "Ds4v2.ogg",
+    "root": 63,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -3
+   },
+   {
+    "id": "F#4v2",
+    "file": "Fs4v2.ogg",
+    "root": 66,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": 0
+   },
+   {
+    "id": "A4v2",
+    "file": "A4v2.ogg",
+    "root": 69,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -4
+   },
+   {
+    "id": "C5v2",
+    "file": "C5v2.ogg",
+    "root": 72,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -8
+   },
+   {
+    "id": "D#5v2",
+    "file": "Ds5v2.ogg",
+    "root": 75,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -8
+   },
+   {
+    "id": "F#5v2",
+    "file": "Fs5v2.ogg",
+    "root": 78,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -5
+   },
+   {
+    "id": "A5v2",
+    "file": "A5v2.ogg",
+    "root": 81,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -7
+   },
+   {
+    "id": "C6v2",
+    "file": "C6v2.ogg",
+    "root": 84,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -8
+   },
+   {
+    "id": "D#6v2",
+    "file": "Ds6v2.ogg",
+    "root": 87,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -12
+   },
+   {
+    "id": "F#6v2",
+    "file": "Fs6v2.ogg",
+    "root": 90,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -13
+   },
+   {
+    "id": "A6v2",
+    "file": "A6v2.ogg",
+    "root": 93,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -12
+   },
+   {
+    "id": "C7v2",
+    "file": "C7v2.ogg",
+    "root": 96,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -17
+   },
+   {
+    "id": "D#7v2",
+    "file": "Ds7v2.ogg",
+    "root": 99,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -17
+   },
+   {
+    "id": "F#7v2",
+    "file": "Fs7v2.ogg",
+    "root": 102,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -27
+   },
+   {
+    "id": "A7v2",
+    "file": "A7v2.ogg",
+    "root": 105,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -38
+   },
+   {
+    "id": "C8v2",
+    "file": "C8v2.ogg",
+    "root": 108,
+    "velLow": 1,
+    "velHigh": 34,
+    "tune": -38
+   },
+   {
+    "id": "A0v4",
+    "file": "A0v4.ogg",
+    "root": 21,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": 10
+   },
+   {
+    "id": "C1v4",
+    "file": "C1v4.ogg",
+    "root": 24,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": 13
+   },
+   {
+    "id": "D#1v4",
+    "file": "Ds1v4.ogg",
+    "root": 27,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": 11
+   },
+   {
+    "id": "F#1v4",
+    "file": "Fs1v4.ogg",
+    "root": 30,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -3
+   },
+   {
+    "id": "A1v4",
+    "file": "A1v4.ogg",
+    "root": 33,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -9
+   },
+   {
+    "id": "C2v4",
+    "file": "C2v4.ogg",
+    "root": 36,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -9
+   },
+   {
+    "id": "D#2v4",
+    "file": "Ds2v4.ogg",
+    "root": 39,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -11
+   },
+   {
+    "id": "F#2v4",
+    "file": "Fs2v4.ogg",
+    "root": 42,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -7
+   },
+   {
+    "id": "A2v4",
+    "file": "A2v4.ogg",
+    "root": 45,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -4
+   },
+   {
+    "id": "C3v4",
+    "file": "C3v4.ogg",
+    "root": 48,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": 0
+   },
+   {
+    "id": "D#3v4",
+    "file": "Ds3v4.ogg",
+    "root": 51,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -6
+   },
+   {
+    "id": "F#3v4",
+    "file": "Fs3v4.ogg",
+    "root": 54,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -3
+   },
+   {
+    "id": "A3v4",
+    "file": "A3v4.ogg",
+    "root": 57,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -3
+   },
+   {
+    "id": "C4v4",
+    "file": "C4v4.ogg",
+    "root": 60,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -6
+   },
+   {
+    "id": "D#4v4",
+    "file": "Ds4v4.ogg",
+    "root": 63,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -3
+   },
+   {
+    "id": "F#4v4",
+    "file": "Fs4v4.ogg",
+    "root": 66,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": 0
+   },
+   {
+    "id": "A4v4",
+    "file": "A4v4.ogg",
+    "root": 69,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -4
+   },
+   {
+    "id": "C5v4",
+    "file": "C5v4.ogg",
+    "root": 72,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -8
+   },
+   {
+    "id": "D#5v4",
+    "file": "Ds5v4.ogg",
+    "root": 75,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -8
+   },
+   {
+    "id": "F#5v4",
+    "file": "Fs5v4.ogg",
+    "root": 78,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -5
+   },
+   {
+    "id": "A5v4",
+    "file": "A5v4.ogg",
+    "root": 81,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -7
+   },
+   {
+    "id": "C6v4",
+    "file": "C6v4.ogg",
+    "root": 84,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -8
+   },
+   {
+    "id": "D#6v4",
+    "file": "Ds6v4.ogg",
+    "root": 87,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -12
+   },
+   {
+    "id": "F#6v4",
+    "file": "Fs6v4.ogg",
+    "root": 90,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -13
+   },
+   {
+    "id": "A6v4",
+    "file": "A6v4.ogg",
+    "root": 93,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -12
+   },
+   {
+    "id": "C7v4",
+    "file": "C7v4.ogg",
+    "root": 96,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -17
+   },
+   {
+    "id": "D#7v4",
+    "file": "Ds7v4.ogg",
+    "root": 99,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -17
+   },
+   {
+    "id": "F#7v4",
+    "file": "Fs7v4.ogg",
+    "root": 102,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -27
+   },
+   {
+    "id": "A7v4",
+    "file": "A7v4.ogg",
+    "root": 105,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -38
+   },
+   {
+    "id": "C8v4",
+    "file": "C8v4.ogg",
+    "root": 108,
+    "velLow": 35,
+    "velHigh": 43,
+    "tune": -38
+   },
+   {
+    "id": "A0v6",
+    "file": "A0v6.ogg",
+    "root": 21,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": 10
+   },
+   {
+    "id": "C1v6",
+    "file": "C1v6.ogg",
+    "root": 24,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": 13
+   },
+   {
+    "id": "D#1v6",
+    "file": "Ds1v6.ogg",
+    "root": 27,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": 11
+   },
+   {
+    "id": "F#1v6",
+    "file": "Fs1v6.ogg",
+    "root": 30,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -3
+   },
+   {
+    "id": "A1v6",
+    "file": "A1v6.ogg",
+    "root": 33,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -9
+   },
+   {
+    "id": "C2v6",
+    "file": "C2v6.ogg",
+    "root": 36,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -9
+   },
+   {
+    "id": "D#2v6",
+    "file": "Ds2v6.ogg",
+    "root": 39,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -11
+   },
+   {
+    "id": "F#2v6",
+    "file": "Fs2v6.ogg",
+    "root": 42,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -7
+   },
+   {
+    "id": "A2v6",
+    "file": "A2v6.ogg",
+    "root": 45,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -4
+   },
+   {
+    "id": "C3v6",
+    "file": "C3v6.ogg",
+    "root": 48,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": 0
+   },
+   {
+    "id": "D#3v6",
+    "file": "Ds3v6.ogg",
+    "root": 51,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -6
+   },
+   {
+    "id": "F#3v6",
+    "file": "Fs3v6.ogg",
+    "root": 54,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -3
+   },
+   {
+    "id": "A3v6",
+    "file": "A3v6.ogg",
+    "root": 57,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -3
+   },
+   {
+    "id": "C4v6",
+    "file": "C4v6.ogg",
+    "root": 60,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -6
+   },
+   {
+    "id": "D#4v6",
+    "file": "Ds4v6.ogg",
+    "root": 63,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -3
+   },
+   {
+    "id": "F#4v6",
+    "file": "Fs4v6.ogg",
+    "root": 66,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": 0
+   },
+   {
+    "id": "A4v6",
+    "file": "A4v6.ogg",
+    "root": 69,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -4
+   },
+   {
+    "id": "C5v6",
+    "file": "C5v6.ogg",
+    "root": 72,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -8
+   },
+   {
+    "id": "D#5v6",
+    "file": "Ds5v6.ogg",
+    "root": 75,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -8
+   },
+   {
+    "id": "F#5v6",
+    "file": "Fs5v6.ogg",
+    "root": 78,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -5
+   },
+   {
+    "id": "A5v6",
+    "file": "A5v6.ogg",
+    "root": 81,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -7
+   },
+   {
+    "id": "C6v6",
+    "file": "C6v6.ogg",
+    "root": 84,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -8
+   },
+   {
+    "id": "D#6v6",
+    "file": "Ds6v6.ogg",
+    "root": 87,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -12
+   },
+   {
+    "id": "F#6v6",
+    "file": "Fs6v6.ogg",
+    "root": 90,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -13
+   },
+   {
+    "id": "A6v6",
+    "file": "A6v6.ogg",
+    "root": 93,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -12
+   },
+   {
+    "id": "C7v6",
+    "file": "C7v6.ogg",
+    "root": 96,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -17
+   },
+   {
+    "id": "D#7v6",
+    "file": "Ds7v6.ogg",
+    "root": 99,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -17
+   },
+   {
+    "id": "F#7v6",
+    "file": "Fs7v6.ogg",
+    "root": 102,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -27
+   },
+   {
+    "id": "A7v6",
+    "file": "A7v6.ogg",
+    "root": 105,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -38
+   },
+   {
+    "id": "C8v6",
+    "file": "C8v6.ogg",
+    "root": 108,
+    "velLow": 44,
+    "velHigh": 50,
+    "tune": -38
+   },
+   {
+    "id": "A0v8",
+    "file": "A0v8.ogg",
+    "root": 21,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": 10
+   },
+   {
+    "id": "C1v8",
+    "file": "C1v8.ogg",
+    "root": 24,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": 13
+   },
+   {
+    "id": "D#1v8",
+    "file": "Ds1v8.ogg",
+    "root": 27,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": 11
+   },
+   {
+    "id": "F#1v8",
+    "file": "Fs1v8.ogg",
+    "root": 30,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -3
+   },
+   {
+    "id": "A1v8",
+    "file": "A1v8.ogg",
+    "root": 33,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -9
+   },
+   {
+    "id": "C2v8",
+    "file": "C2v8.ogg",
+    "root": 36,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -9
+   },
+   {
+    "id": "D#2v8",
+    "file": "Ds2v8.ogg",
+    "root": 39,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -11
+   },
+   {
+    "id": "F#2v8",
+    "file": "Fs2v8.ogg",
+    "root": 42,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -7
+   },
+   {
+    "id": "A2v8",
+    "file": "A2v8.ogg",
+    "root": 45,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -4
+   },
+   {
+    "id": "C3v8",
+    "file": "C3v8.ogg",
+    "root": 48,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": 0
+   },
+   {
+    "id": "D#3v8",
+    "file": "Ds3v8.ogg",
+    "root": 51,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -6
+   },
+   {
+    "id": "F#3v8",
+    "file": "Fs3v8.ogg",
+    "root": 54,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -3
+   },
+   {
+    "id": "A3v8",
+    "file": "A3v8.ogg",
+    "root": 57,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -3
+   },
+   {
+    "id": "C4v8",
+    "file": "C4v8.ogg",
+    "root": 60,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -6
+   },
+   {
+    "id": "D#4v8",
+    "file": "Ds4v8.ogg",
+    "root": 63,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -3
+   },
+   {
+    "id": "F#4v8",
+    "file": "Fs4v8.ogg",
+    "root": 66,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": 0
+   },
+   {
+    "id": "A4v8",
+    "file": "A4v8.ogg",
+    "root": 69,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -4
+   },
+   {
+    "id": "C5v8",
+    "file": "C5v8.ogg",
+    "root": 72,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -8
+   },
+   {
+    "id": "D#5v8",
+    "file": "Ds5v8.ogg",
+    "root": 75,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -8
+   },
+   {
+    "id": "F#5v8",
+    "file": "Fs5v8.ogg",
+    "root": 78,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -5
+   },
+   {
+    "id": "A5v8",
+    "file": "A5v8.ogg",
+    "root": 81,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -7
+   },
+   {
+    "id": "C6v8",
+    "file": "C6v8.ogg",
+    "root": 84,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -8
+   },
+   {
+    "id": "D#6v8",
+    "file": "Ds6v8.ogg",
+    "root": 87,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -12
+   },
+   {
+    "id": "F#6v8",
+    "file": "Fs6v8.ogg",
+    "root": 90,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -13
+   },
+   {
+    "id": "A6v8",
+    "file": "A6v8.ogg",
+    "root": 93,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -12
+   },
+   {
+    "id": "C7v8",
+    "file": "C7v8.ogg",
+    "root": 96,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -17
+   },
+   {
+    "id": "D#7v8",
+    "file": "Ds7v8.ogg",
+    "root": 99,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -17
+   },
+   {
+    "id": "F#7v8",
+    "file": "Fs7v8.ogg",
+    "root": 102,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -27
+   },
+   {
+    "id": "A7v8",
+    "file": "A7v8.ogg",
+    "root": 105,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -38
+   },
+   {
+    "id": "C8v8",
+    "file": "C8v8.ogg",
+    "root": 108,
+    "velLow": 51,
+    "velHigh": 64,
+    "tune": -38
+   },
+   {
+    "id": "A0v10",
+    "file": "A0v10.ogg",
+    "root": 21,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": 10
+   },
+   {
+    "id": "C1v10",
+    "file": "C1v10.ogg",
+    "root": 24,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": 13
+   },
+   {
+    "id": "D#1v10",
+    "file": "Ds1v10.ogg",
+    "root": 27,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": 11
+   },
+   {
+    "id": "F#1v10",
+    "file": "Fs1v10.ogg",
+    "root": 30,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -3
+   },
+   {
+    "id": "A1v10",
+    "file": "A1v10.ogg",
+    "root": 33,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -9
+   },
+   {
+    "id": "C2v10",
+    "file": "C2v10.ogg",
+    "root": 36,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -9
+   },
+   {
+    "id": "D#2v10",
+    "file": "Ds2v10.ogg",
+    "root": 39,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -11
+   },
+   {
+    "id": "F#2v10",
+    "file": "Fs2v10.ogg",
+    "root": 42,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -7
+   },
+   {
+    "id": "A2v10",
+    "file": "A2v10.ogg",
+    "root": 45,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -4
+   },
+   {
+    "id": "C3v10",
+    "file": "C3v10.ogg",
+    "root": 48,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": 0
+   },
+   {
+    "id": "D#3v10",
+    "file": "Ds3v10.ogg",
+    "root": 51,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -6
+   },
+   {
+    "id": "F#3v10",
+    "file": "Fs3v10.ogg",
+    "root": 54,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -3
+   },
+   {
+    "id": "A3v10",
+    "file": "A3v10.ogg",
+    "root": 57,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -3
+   },
+   {
+    "id": "C4v10",
+    "file": "C4v10.ogg",
+    "root": 60,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -6
+   },
+   {
+    "id": "D#4v10",
+    "file": "Ds4v10.ogg",
+    "root": 63,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -3
+   },
+   {
+    "id": "F#4v10",
+    "file": "Fs4v10.ogg",
+    "root": 66,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": 0
+   },
+   {
+    "id": "A4v10",
+    "file": "A4v10.ogg",
+    "root": 69,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -4
+   },
+   {
+    "id": "C5v10",
+    "file": "C5v10.ogg",
+    "root": 72,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -8
+   },
+   {
+    "id": "D#5v10",
+    "file": "Ds5v10.ogg",
+    "root": 75,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -8
+   },
+   {
+    "id": "F#5v10",
+    "file": "Fs5v10.ogg",
+    "root": 78,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -5
+   },
+   {
+    "id": "A5v10",
+    "file": "A5v10.ogg",
+    "root": 81,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -7
+   },
+   {
+    "id": "C6v10",
+    "file": "C6v10.ogg",
+    "root": 84,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -8
+   },
+   {
+    "id": "D#6v10",
+    "file": "Ds6v10.ogg",
+    "root": 87,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -12
+   },
+   {
+    "id": "F#6v10",
+    "file": "Fs6v10.ogg",
+    "root": 90,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -13
+   },
+   {
+    "id": "A6v10",
+    "file": "A6v10.ogg",
+    "root": 93,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -12
+   },
+   {
+    "id": "C7v10",
+    "file": "C7v10.ogg",
+    "root": 96,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -17
+   },
+   {
+    "id": "D#7v10",
+    "file": "Ds7v10.ogg",
+    "root": 99,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -17
+   },
+   {
+    "id": "F#7v10",
+    "file": "Fs7v10.ogg",
+    "root": 102,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -27
+   },
+   {
+    "id": "A7v10",
+    "file": "A7v10.ogg",
+    "root": 105,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -38
+   },
+   {
+    "id": "C8v10",
+    "file": "C8v10.ogg",
+    "root": 108,
+    "velLow": 65,
+    "velHigh": 80,
+    "tune": -38
+   },
+   {
+    "id": "A0v12",
+    "file": "A0v12.ogg",
+    "root": 21,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": 10
+   },
+   {
+    "id": "C1v12",
+    "file": "C1v12.ogg",
+    "root": 24,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": 13
+   },
+   {
+    "id": "D#1v12",
+    "file": "Ds1v12.ogg",
+    "root": 27,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": 11
+   },
+   {
+    "id": "F#1v12",
+    "file": "Fs1v12.ogg",
+    "root": 30,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -3
+   },
+   {
+    "id": "A1v12",
+    "file": "A1v12.ogg",
+    "root": 33,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -9
+   },
+   {
+    "id": "C2v12",
+    "file": "C2v12.ogg",
+    "root": 36,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -9
+   },
+   {
+    "id": "D#2v12",
+    "file": "Ds2v12.ogg",
+    "root": 39,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -11
+   },
+   {
+    "id": "F#2v12",
+    "file": "Fs2v12.ogg",
+    "root": 42,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -7
+   },
+   {
+    "id": "A2v12",
+    "file": "A2v12.ogg",
+    "root": 45,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -4
+   },
+   {
+    "id": "C3v12",
+    "file": "C3v12.ogg",
+    "root": 48,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": 0
+   },
+   {
+    "id": "D#3v12",
+    "file": "Ds3v12.ogg",
+    "root": 51,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -6
+   },
+   {
+    "id": "F#3v12",
+    "file": "Fs3v12.ogg",
+    "root": 54,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -3
+   },
+   {
+    "id": "A3v12",
+    "file": "A3v12.ogg",
+    "root": 57,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -3
+   },
+   {
+    "id": "C4v12",
+    "file": "C4v12.ogg",
+    "root": 60,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -6
+   },
+   {
+    "id": "D#4v12",
+    "file": "Ds4v12.ogg",
+    "root": 63,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -3
+   },
+   {
+    "id": "F#4v12",
+    "file": "Fs4v12.ogg",
+    "root": 66,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": 0
+   },
+   {
+    "id": "A4v12",
+    "file": "A4v12.ogg",
+    "root": 69,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -4
+   },
+   {
+    "id": "C5v12",
+    "file": "C5v12.ogg",
+    "root": 72,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -8
+   },
+   {
+    "id": "D#5v12",
+    "file": "Ds5v12.ogg",
+    "root": 75,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -8
+   },
+   {
+    "id": "F#5v12",
+    "file": "Fs5v12.ogg",
+    "root": 78,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -5
+   },
+   {
+    "id": "A5v12",
+    "file": "A5v12.ogg",
+    "root": 81,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -7
+   },
+   {
+    "id": "C6v12",
+    "file": "C6v12.ogg",
+    "root": 84,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -8
+   },
+   {
+    "id": "D#6v12",
+    "file": "Ds6v12.ogg",
+    "root": 87,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -12
+   },
+   {
+    "id": "F#6v12",
+    "file": "Fs6v12.ogg",
+    "root": 90,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -13
+   },
+   {
+    "id": "A6v12",
+    "file": "A6v12.ogg",
+    "root": 93,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -12
+   },
+   {
+    "id": "C7v12",
+    "file": "C7v12.ogg",
+    "root": 96,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -17
+   },
+   {
+    "id": "D#7v12",
+    "file": "Ds7v12.ogg",
+    "root": 99,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -17
+   },
+   {
+    "id": "F#7v12",
+    "file": "Fs7v12.ogg",
+    "root": 102,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -27
+   },
+   {
+    "id": "A7v12",
+    "file": "A7v12.ogg",
+    "root": 105,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -38
+   },
+   {
+    "id": "C8v12",
+    "file": "C8v12.ogg",
+    "root": 108,
+    "velLow": 81,
+    "velHigh": 96,
+    "tune": -38
+   },
+   {
+    "id": "A0v14",
+    "file": "A0v14.ogg",
+    "root": 21,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": 10
+   },
+   {
+    "id": "C1v14",
+    "file": "C1v14.ogg",
+    "root": 24,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": 13
+   },
+   {
+    "id": "D#1v14",
+    "file": "Ds1v14.ogg",
+    "root": 27,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": 11
+   },
+   {
+    "id": "F#1v14",
+    "file": "Fs1v14.ogg",
+    "root": 30,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -3
+   },
+   {
+    "id": "A1v14",
+    "file": "A1v14.ogg",
+    "root": 33,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -9
+   },
+   {
+    "id": "C2v14",
+    "file": "C2v14.ogg",
+    "root": 36,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -9
+   },
+   {
+    "id": "D#2v14",
+    "file": "Ds2v14.ogg",
+    "root": 39,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -11
+   },
+   {
+    "id": "F#2v14",
+    "file": "Fs2v14.ogg",
+    "root": 42,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -7
+   },
+   {
+    "id": "A2v14",
+    "file": "A2v14.ogg",
+    "root": 45,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -4
+   },
+   {
+    "id": "C3v14",
+    "file": "C3v14.ogg",
+    "root": 48,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": 0
+   },
+   {
+    "id": "D#3v14",
+    "file": "Ds3v14.ogg",
+    "root": 51,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -6
+   },
+   {
+    "id": "F#3v14",
+    "file": "Fs3v14.ogg",
+    "root": 54,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -3
+   },
+   {
+    "id": "A3v14",
+    "file": "A3v14.ogg",
+    "root": 57,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -3
+   },
+   {
+    "id": "C4v14",
+    "file": "C4v14.ogg",
+    "root": 60,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -6
+   },
+   {
+    "id": "D#4v14",
+    "file": "Ds4v14.ogg",
+    "root": 63,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -3
+   },
+   {
+    "id": "F#4v14",
+    "file": "Fs4v14.ogg",
+    "root": 66,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": 0
+   },
+   {
+    "id": "A4v14",
+    "file": "A4v14.ogg",
+    "root": 69,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -4
+   },
+   {
+    "id": "C5v14",
+    "file": "C5v14.ogg",
+    "root": 72,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -8
+   },
+   {
+    "id": "D#5v14",
+    "file": "Ds5v14.ogg",
+    "root": 75,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -8
+   },
+   {
+    "id": "F#5v14",
+    "file": "Fs5v14.ogg",
+    "root": 78,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -5
+   },
+   {
+    "id": "A5v14",
+    "file": "A5v14.ogg",
+    "root": 81,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -7
+   },
+   {
+    "id": "C6v14",
+    "file": "C6v14.ogg",
+    "root": 84,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -8
+   },
+   {
+    "id": "D#6v14",
+    "file": "Ds6v14.ogg",
+    "root": 87,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -12
+   },
+   {
+    "id": "F#6v14",
+    "file": "Fs6v14.ogg",
+    "root": 90,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -13
+   },
+   {
+    "id": "A6v14",
+    "file": "A6v14.ogg",
+    "root": 93,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -12
+   },
+   {
+    "id": "C7v14",
+    "file": "C7v14.ogg",
+    "root": 96,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -17
+   },
+   {
+    "id": "D#7v14",
+    "file": "Ds7v14.ogg",
+    "root": 99,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -17
+   },
+   {
+    "id": "F#7v14",
+    "file": "Fs7v14.ogg",
+    "root": 102,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -27
+   },
+   {
+    "id": "A7v14",
+    "file": "A7v14.ogg",
+    "root": 105,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -38
+   },
+   {
+    "id": "C8v14",
+    "file": "C8v14.ogg",
+    "root": 108,
+    "velLow": 97,
+    "velHigh": 112,
+    "tune": -38
+   },
+   {
+    "id": "A0v16",
+    "file": "A0v16.ogg",
+    "root": 21,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": 10
+   },
+   {
+    "id": "C1v16",
+    "file": "C1v16.ogg",
+    "root": 24,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": 13
+   },
+   {
+    "id": "D#1v16",
+    "file": "Ds1v16.ogg",
+    "root": 27,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": 11
+   },
+   {
+    "id": "F#1v16",
+    "file": "Fs1v16.ogg",
+    "root": 30,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -3
+   },
+   {
+    "id": "A1v16",
+    "file": "A1v16.ogg",
+    "root": 33,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -9
+   },
+   {
+    "id": "C2v16",
+    "file": "C2v16.ogg",
+    "root": 36,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -9
+   },
+   {
+    "id": "D#2v16",
+    "file": "Ds2v16.ogg",
+    "root": 39,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -11
+   },
+   {
+    "id": "F#2v16",
+    "file": "Fs2v16.ogg",
+    "root": 42,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -7
+   },
+   {
+    "id": "A2v16",
+    "file": "A2v16.ogg",
+    "root": 45,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -4
+   },
+   {
+    "id": "C3v16",
+    "file": "C3v16.ogg",
+    "root": 48,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": 0
+   },
+   {
+    "id": "D#3v16",
+    "file": "Ds3v16.ogg",
+    "root": 51,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -6
+   },
+   {
+    "id": "F#3v16",
+    "file": "Fs3v16.ogg",
+    "root": 54,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -3
+   },
+   {
+    "id": "A3v16",
+    "file": "A3v16.ogg",
+    "root": 57,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -3
+   },
+   {
+    "id": "C4v16",
+    "file": "C4v16.ogg",
+    "root": 60,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -6
+   },
+   {
+    "id": "D#4v16",
+    "file": "Ds4v16.ogg",
+    "root": 63,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -3
+   },
+   {
+    "id": "F#4v16",
+    "file": "Fs4v16.ogg",
+    "root": 66,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": 0
+   },
+   {
+    "id": "A4v16",
+    "file": "A4v16.ogg",
+    "root": 69,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -4
+   },
+   {
+    "id": "C5v16",
+    "file": "C5v16.ogg",
+    "root": 72,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -8
+   },
+   {
+    "id": "D#5v16",
+    "file": "Ds5v16.ogg",
+    "root": 75,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -8
+   },
+   {
+    "id": "F#5v16",
+    "file": "Fs5v16.ogg",
+    "root": 78,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -5
+   },
+   {
+    "id": "A5v16",
+    "file": "A5v16.ogg",
+    "root": 81,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -7
+   },
+   {
+    "id": "C6v16",
+    "file": "C6v16.ogg",
+    "root": 84,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -8
+   },
+   {
+    "id": "D#6v16",
+    "file": "Ds6v16.ogg",
+    "root": 87,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -12
+   },
+   {
+    "id": "F#6v16",
+    "file": "Fs6v16.ogg",
+    "root": 90,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -13
+   },
+   {
+    "id": "A6v16",
+    "file": "A6v16.ogg",
+    "root": 93,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -12
+   },
+   {
+    "id": "C7v16",
+    "file": "C7v16.ogg",
+    "root": 96,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -17
+   },
+   {
+    "id": "D#7v16",
+    "file": "Ds7v16.ogg",
+    "root": 99,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -17
+   },
+   {
+    "id": "F#7v16",
+    "file": "Fs7v16.ogg",
+    "root": 102,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -27
+   },
+   {
+    "id": "A7v16",
+    "file": "A7v16.ogg",
+    "root": 105,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -38
+   },
+   {
+    "id": "C8v16",
+    "file": "C8v16.ogg",
+    "root": 108,
+    "velLow": 113,
+    "velHigh": 127,
+    "tune": -38
+   }
+  ],
+  "leve": [
+   {
+    "id": "A0v4",
+    "file": "A0v4.ogg",
+    "root": 21,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": 10
+   },
+   {
+    "id": "C1v4",
+    "file": "C1v4.ogg",
+    "root": 24,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": 13
+   },
+   {
+    "id": "D#1v4",
+    "file": "Ds1v4.ogg",
+    "root": 27,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": 11
+   },
+   {
+    "id": "F#1v4",
+    "file": "Fs1v4.ogg",
+    "root": 30,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -3
+   },
+   {
+    "id": "A1v4",
+    "file": "A1v4.ogg",
+    "root": 33,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -9
+   },
+   {
+    "id": "C2v4",
+    "file": "C2v4.ogg",
+    "root": 36,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -9
+   },
+   {
+    "id": "D#2v4",
+    "file": "Ds2v4.ogg",
+    "root": 39,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -11
+   },
+   {
+    "id": "F#2v4",
+    "file": "Fs2v4.ogg",
+    "root": 42,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -7
+   },
+   {
+    "id": "A2v4",
+    "file": "A2v4.ogg",
+    "root": 45,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -4
+   },
+   {
+    "id": "C3v4",
+    "file": "C3v4.ogg",
+    "root": 48,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": 0
+   },
+   {
+    "id": "D#3v4",
+    "file": "Ds3v4.ogg",
+    "root": 51,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -6
+   },
+   {
+    "id": "F#3v4",
+    "file": "Fs3v4.ogg",
+    "root": 54,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -3
+   },
+   {
+    "id": "A3v4",
+    "file": "A3v4.ogg",
+    "root": 57,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -3
+   },
+   {
+    "id": "C4v4",
+    "file": "C4v4.ogg",
+    "root": 60,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -6
+   },
+   {
+    "id": "D#4v4",
+    "file": "Ds4v4.ogg",
+    "root": 63,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -3
+   },
+   {
+    "id": "F#4v4",
+    "file": "Fs4v4.ogg",
+    "root": 66,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": 0
+   },
+   {
+    "id": "A4v4",
+    "file": "A4v4.ogg",
+    "root": 69,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -4
+   },
+   {
+    "id": "C5v4",
+    "file": "C5v4.ogg",
+    "root": 72,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -8
+   },
+   {
+    "id": "D#5v4",
+    "file": "Ds5v4.ogg",
+    "root": 75,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -8
+   },
+   {
+    "id": "F#5v4",
+    "file": "Fs5v4.ogg",
+    "root": 78,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -5
+   },
+   {
+    "id": "A5v4",
+    "file": "A5v4.ogg",
+    "root": 81,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -7
+   },
+   {
+    "id": "C6v4",
+    "file": "C6v4.ogg",
+    "root": 84,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -8
+   },
+   {
+    "id": "D#6v4",
+    "file": "Ds6v4.ogg",
+    "root": 87,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -12
+   },
+   {
+    "id": "F#6v4",
+    "file": "Fs6v4.ogg",
+    "root": 90,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -13
+   },
+   {
+    "id": "A6v4",
+    "file": "A6v4.ogg",
+    "root": 93,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -12
+   },
+   {
+    "id": "C7v4",
+    "file": "C7v4.ogg",
+    "root": 96,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -17
+   },
+   {
+    "id": "D#7v4",
+    "file": "Ds7v4.ogg",
+    "root": 99,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -17
+   },
+   {
+    "id": "F#7v4",
+    "file": "Fs7v4.ogg",
+    "root": 102,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -27
+   },
+   {
+    "id": "A7v4",
+    "file": "A7v4.ogg",
+    "root": 105,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -38
+   },
+   {
+    "id": "C8v4",
+    "file": "C8v4.ogg",
+    "root": 108,
+    "velLow": 1,
+    "velHigh": 43,
+    "tune": -38
+   },
+   {
+    "id": "A0v8",
+    "file": "A0v8.ogg",
+    "root": 21,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": 10
+   },
+   {
+    "id": "C1v8",
+    "file": "C1v8.ogg",
+    "root": 24,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": 13
+   },
+   {
+    "id": "D#1v8",
+    "file": "Ds1v8.ogg",
+    "root": 27,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": 11
+   },
+   {
+    "id": "F#1v8",
+    "file": "Fs1v8.ogg",
+    "root": 30,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -3
+   },
+   {
+    "id": "A1v8",
+    "file": "A1v8.ogg",
+    "root": 33,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -9
+   },
+   {
+    "id": "C2v8",
+    "file": "C2v8.ogg",
+    "root": 36,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -9
+   },
+   {
+    "id": "D#2v8",
+    "file": "Ds2v8.ogg",
+    "root": 39,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -11
+   },
+   {
+    "id": "F#2v8",
+    "file": "Fs2v8.ogg",
+    "root": 42,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -7
+   },
+   {
+    "id": "A2v8",
+    "file": "A2v8.ogg",
+    "root": 45,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -4
+   },
+   {
+    "id": "C3v8",
+    "file": "C3v8.ogg",
+    "root": 48,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": 0
+   },
+   {
+    "id": "D#3v8",
+    "file": "Ds3v8.ogg",
+    "root": 51,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -6
+   },
+   {
+    "id": "F#3v8",
+    "file": "Fs3v8.ogg",
+    "root": 54,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -3
+   },
+   {
+    "id": "A3v8",
+    "file": "A3v8.ogg",
+    "root": 57,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -3
+   },
+   {
+    "id": "C4v8",
+    "file": "C4v8.ogg",
+    "root": 60,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -6
+   },
+   {
+    "id": "D#4v8",
+    "file": "Ds4v8.ogg",
+    "root": 63,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -3
+   },
+   {
+    "id": "F#4v8",
+    "file": "Fs4v8.ogg",
+    "root": 66,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": 0
+   },
+   {
+    "id": "A4v8",
+    "file": "A4v8.ogg",
+    "root": 69,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -4
+   },
+   {
+    "id": "C5v8",
+    "file": "C5v8.ogg",
+    "root": 72,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -8
+   },
+   {
+    "id": "D#5v8",
+    "file": "Ds5v8.ogg",
+    "root": 75,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -8
+   },
+   {
+    "id": "F#5v8",
+    "file": "Fs5v8.ogg",
+    "root": 78,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -5
+   },
+   {
+    "id": "A5v8",
+    "file": "A5v8.ogg",
+    "root": 81,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -7
+   },
+   {
+    "id": "C6v8",
+    "file": "C6v8.ogg",
+    "root": 84,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -8
+   },
+   {
+    "id": "D#6v8",
+    "file": "Ds6v8.ogg",
+    "root": 87,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -12
+   },
+   {
+    "id": "F#6v8",
+    "file": "Fs6v8.ogg",
+    "root": 90,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -13
+   },
+   {
+    "id": "A6v8",
+    "file": "A6v8.ogg",
+    "root": 93,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -12
+   },
+   {
+    "id": "C7v8",
+    "file": "C7v8.ogg",
+    "root": 96,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -17
+   },
+   {
+    "id": "D#7v8",
+    "file": "Ds7v8.ogg",
+    "root": 99,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -17
+   },
+   {
+    "id": "F#7v8",
+    "file": "Fs7v8.ogg",
+    "root": 102,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -27
+   },
+   {
+    "id": "A7v8",
+    "file": "A7v8.ogg",
+    "root": 105,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -38
+   },
+   {
+    "id": "C8v8",
+    "file": "C8v8.ogg",
+    "root": 108,
+    "velLow": 44,
+    "velHigh": 64,
+    "tune": -38
+   },
+   {
+    "id": "A0v12",
+    "file": "A0v12.ogg",
+    "root": 21,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": 10
+   },
+   {
+    "id": "C1v12",
+    "file": "C1v12.ogg",
+    "root": 24,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": 13
+   },
+   {
+    "id": "D#1v12",
+    "file": "Ds1v12.ogg",
+    "root": 27,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": 11
+   },
+   {
+    "id": "F#1v12",
+    "file": "Fs1v12.ogg",
+    "root": 30,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -3
+   },
+   {
+    "id": "A1v12",
+    "file": "A1v12.ogg",
+    "root": 33,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -9
+   },
+   {
+    "id": "C2v12",
+    "file": "C2v12.ogg",
+    "root": 36,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -9
+   },
+   {
+    "id": "D#2v12",
+    "file": "Ds2v12.ogg",
+    "root": 39,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -11
+   },
+   {
+    "id": "F#2v12",
+    "file": "Fs2v12.ogg",
+    "root": 42,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -7
+   },
+   {
+    "id": "A2v12",
+    "file": "A2v12.ogg",
+    "root": 45,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -4
+   },
+   {
+    "id": "C3v12",
+    "file": "C3v12.ogg",
+    "root": 48,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": 0
+   },
+   {
+    "id": "D#3v12",
+    "file": "Ds3v12.ogg",
+    "root": 51,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -6
+   },
+   {
+    "id": "F#3v12",
+    "file": "Fs3v12.ogg",
+    "root": 54,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -3
+   },
+   {
+    "id": "A3v12",
+    "file": "A3v12.ogg",
+    "root": 57,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -3
+   },
+   {
+    "id": "C4v12",
+    "file": "C4v12.ogg",
+    "root": 60,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -6
+   },
+   {
+    "id": "D#4v12",
+    "file": "Ds4v12.ogg",
+    "root": 63,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -3
+   },
+   {
+    "id": "F#4v12",
+    "file": "Fs4v12.ogg",
+    "root": 66,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": 0
+   },
+   {
+    "id": "A4v12",
+    "file": "A4v12.ogg",
+    "root": 69,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -4
+   },
+   {
+    "id": "C5v12",
+    "file": "C5v12.ogg",
+    "root": 72,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -8
+   },
+   {
+    "id": "D#5v12",
+    "file": "Ds5v12.ogg",
+    "root": 75,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -8
+   },
+   {
+    "id": "F#5v12",
+    "file": "Fs5v12.ogg",
+    "root": 78,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -5
+   },
+   {
+    "id": "A5v12",
+    "file": "A5v12.ogg",
+    "root": 81,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -7
+   },
+   {
+    "id": "C6v12",
+    "file": "C6v12.ogg",
+    "root": 84,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -8
+   },
+   {
+    "id": "D#6v12",
+    "file": "Ds6v12.ogg",
+    "root": 87,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -12
+   },
+   {
+    "id": "F#6v12",
+    "file": "Fs6v12.ogg",
+    "root": 90,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -13
+   },
+   {
+    "id": "A6v12",
+    "file": "A6v12.ogg",
+    "root": 93,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -12
+   },
+   {
+    "id": "C7v12",
+    "file": "C7v12.ogg",
+    "root": 96,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -17
+   },
+   {
+    "id": "D#7v12",
+    "file": "Ds7v12.ogg",
+    "root": 99,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -17
+   },
+   {
+    "id": "F#7v12",
+    "file": "Fs7v12.ogg",
+    "root": 102,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -27
+   },
+   {
+    "id": "A7v12",
+    "file": "A7v12.ogg",
+    "root": 105,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -38
+   },
+   {
+    "id": "C8v12",
+    "file": "C8v12.ogg",
+    "root": 108,
+    "velLow": 65,
+    "velHigh": 96,
+    "tune": -38
+   },
+   {
+    "id": "A0v16",
+    "file": "A0v16.ogg",
+    "root": 21,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": 10
+   },
+   {
+    "id": "C1v16",
+    "file": "C1v16.ogg",
+    "root": 24,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": 13
+   },
+   {
+    "id": "D#1v16",
+    "file": "Ds1v16.ogg",
+    "root": 27,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": 11
+   },
+   {
+    "id": "F#1v16",
+    "file": "Fs1v16.ogg",
+    "root": 30,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -3
+   },
+   {
+    "id": "A1v16",
+    "file": "A1v16.ogg",
+    "root": 33,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -9
+   },
+   {
+    "id": "C2v16",
+    "file": "C2v16.ogg",
+    "root": 36,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -9
+   },
+   {
+    "id": "D#2v16",
+    "file": "Ds2v16.ogg",
+    "root": 39,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -11
+   },
+   {
+    "id": "F#2v16",
+    "file": "Fs2v16.ogg",
+    "root": 42,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -7
+   },
+   {
+    "id": "A2v16",
+    "file": "A2v16.ogg",
+    "root": 45,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -4
+   },
+   {
+    "id": "C3v16",
+    "file": "C3v16.ogg",
+    "root": 48,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": 0
+   },
+   {
+    "id": "D#3v16",
+    "file": "Ds3v16.ogg",
+    "root": 51,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -6
+   },
+   {
+    "id": "F#3v16",
+    "file": "Fs3v16.ogg",
+    "root": 54,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -3
+   },
+   {
+    "id": "A3v16",
+    "file": "A3v16.ogg",
+    "root": 57,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -3
+   },
+   {
+    "id": "C4v16",
+    "file": "C4v16.ogg",
+    "root": 60,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -6
+   },
+   {
+    "id": "D#4v16",
+    "file": "Ds4v16.ogg",
+    "root": 63,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -3
+   },
+   {
+    "id": "F#4v16",
+    "file": "Fs4v16.ogg",
+    "root": 66,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": 0
+   },
+   {
+    "id": "A4v16",
+    "file": "A4v16.ogg",
+    "root": 69,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -4
+   },
+   {
+    "id": "C5v16",
+    "file": "C5v16.ogg",
+    "root": 72,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -8
+   },
+   {
+    "id": "D#5v16",
+    "file": "Ds5v16.ogg",
+    "root": 75,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -8
+   },
+   {
+    "id": "F#5v16",
+    "file": "Fs5v16.ogg",
+    "root": 78,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -5
+   },
+   {
+    "id": "A5v16",
+    "file": "A5v16.ogg",
+    "root": 81,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -7
+   },
+   {
+    "id": "C6v16",
+    "file": "C6v16.ogg",
+    "root": 84,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -8
+   },
+   {
+    "id": "D#6v16",
+    "file": "Ds6v16.ogg",
+    "root": 87,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -12
+   },
+   {
+    "id": "F#6v16",
+    "file": "Fs6v16.ogg",
+    "root": 90,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -13
+   },
+   {
+    "id": "A6v16",
+    "file": "A6v16.ogg",
+    "root": 93,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -12
+   },
+   {
+    "id": "C7v16",
+    "file": "C7v16.ogg",
+    "root": 96,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -17
+   },
+   {
+    "id": "D#7v16",
+    "file": "Ds7v16.ogg",
+    "root": 99,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -17
+   },
+   {
+    "id": "F#7v16",
+    "file": "Fs7v16.ogg",
+    "root": 102,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -27
+   },
+   {
+    "id": "A7v16",
+    "file": "A7v16.ogg",
+    "root": 105,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -38
+   },
+   {
+    "id": "C8v16",
+    "file": "C8v16.ogg",
+    "root": 108,
+    "velLow": 97,
+    "velHigh": 127,
+    "tune": -38
+   }
+  ]
+ }
+}

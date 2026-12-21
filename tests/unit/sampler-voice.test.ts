@@ -40,6 +40,16 @@ describe('SamplerVoice', () => {
     expect(z / 0.5).toBeGreaterThan(880 * 0.99);
     expect(z / 0.5).toBeLessThan(880 * 1.01);
   });
+  it('aplica afinação em cents (tune)', () => {
+    const v = new SamplerVoice();
+    const s = mk((i) => Math.sin((2 * Math.PI * 440 * i) / SR) * 0.5, SR);
+    s.tune = 1200; // +1 oitava
+    v.start(s, 69, 1, 0, SR);
+    const { L } = run(v, 300);
+    let z = 0;
+    for (let i = 1; i < 24000; i++) if (L[i - 1] < 0 && L[i] >= 0) z++;
+    expect(z / 0.5).toBeGreaterThan(880 * 0.99);
+  });
   it('roubo termina em ≤ 5 ms + 1 bloco sem clique', () => {
     const v = new SamplerVoice();
     v.start(mk(() => 0.5, SR), 69, 1, 0, SR);

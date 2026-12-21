@@ -8,7 +8,7 @@ import { VoiceManager } from './voice-manager';
 export type EngineMsg =
   | { t: 'midi'; d: Uint8Array }
   | { t: 'preset'; p: Preset }
-  | { t: 'samples'; instrument: string; s: SampleRef[] }
+  | { t: 'samples'; instrument: string; s: SampleRef[]; append?: boolean }
   | { t: 'panic' };
 
 const VELTRACK = 0.73;
@@ -40,10 +40,12 @@ export class EngineCore {
 
   message(m: EngineMsg): void {
     if (m.t === 'preset') this.preset = m.p;
-    else if (m.t === 'samples') this.samples.set(m.instrument, m.s);
+    else if (m.t === 'samples') this.samples.set(m.instrument, m.append ? [...(this.samples.get(m.instrument) ?? []), ...m.s] : m.s);
     else if (m.t === 'panic') this.panic();
     else this.midi(m.d);
   }
+
+  sampleCount(instrument: string): number { return this.samples.get(instrument)?.length ?? 0; }
 
   activeNotes(): number[] { return [...this.held.keys()].sort((a, b) => a - b); }
 

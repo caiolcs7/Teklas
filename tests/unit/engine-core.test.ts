@@ -82,3 +82,13 @@ describe('EngineCore', () => {
     expect(maxDiff(L)).toBeLessThan(0.05);
   });
 });
+
+describe('EngineCore samples', () => {
+  it('append soma camadas ao instrumento', () => {
+    const e = new EngineCore(SR, 4);
+    e.message({ t: 'preset', p: defaultPreset() });
+    e.message({ t: 'samples', instrument: 'salamander', s: dc(), append: true });
+    e.message({ t: 'samples', instrument: 'salamander', s: dc(), append: true });
+    expect(e.sampleCount('salamander')).toBe(2);
+  });
+});

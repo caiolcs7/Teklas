@@ -28,8 +28,8 @@ export class AudioEngine {
   resume(): Promise<void> { return this.ctx.resume(); }
   sendMidi(d: Uint8Array): void { this.node.port.postMessage({ t: 'midi', d }); }
   setPreset(p: Preset): void { this.node.port.postMessage({ t: 'preset', p }); }
-  loadSamples(instrument: string, s: SampleRef[]): void {
-    this.node.port.postMessage({ t: 'samples', instrument, s }, s.flatMap((x) => x.data.map((d) => d.buffer)));
+  loadSamples(instrument: string, s: SampleRef[], append = true): void {
+    this.node.port.postMessage({ t: 'samples', instrument, s, append }, s.flatMap((x) => x.data.map((d) => d.buffer)));
   }
   panic(): void { this.node.port.postMessage({ t: 'panic' }); }
   latencyMs(): number { return ((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000; }
