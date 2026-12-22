@@ -16,6 +16,9 @@ export class SamplerVoice {
   private g = 1;
   bus: Bus | null = null;
   inst = '';
+  /** canal da camada, dona desta voz */
+  strip: { L: Float32Array; R: Float32Array } | null = null;
+  private att = 1; private attStep = 0; private lpK = 1; private zL = 0; private zR = 0; private mixLp = 0;
   private env = 1;
   private relCoef = 1;
   private fadeStep = 0;
@@ -32,12 +35,18 @@ export class SamplerVoice {
     if (this.s) this.stop();
     s.users = (s.users ?? 0) + 1;
     this.s = s; this.note = note; this.ctxRate = ctxRate; this.bus = bus; this.g = gain;
+    this.att = 1; this.attStep = 0; this.mixLp = 0; this.zL = this.zR = 0;
     this.pos = 0; this.env = 1; this.relCoef = 1; this.fadeStep = 0; this.tailMiss = false; this.level = gain;
     const lag = Math.round(((s.lag ?? 0) * s.rate) / 48000);
     this.oL = Math.max(0, -lag); this.oR = Math.max(0, lag); this.cL = s.gl ?? 1; this.cR = s.gr ?? 1;
     this.inc = 2 ** ((note - s.root + (s.tune ?? 0) / 100) / 12) * (s.rate / ctxRate);
     if (s.totalFrames > s.headFrames && !s.tail && !s.tailPending) { s.tailPending = true; need?.(s.id); }
   }
+
+  /** ataque suave em segundos (pads) */
+  setAttack(sec: number): void { if (sec > 0.001) { this.att = 0; this.attStep = 1 / (sec * this.ctxRate); } }
+  /** escurece a voz (0..1): dentro de uma camada gravada, o toque mais fraco soa mais macio, sem degrau */
+  setSoft(x: number): void { this.mixLp = x; this.lpK = 1 - Math.exp((-2 * Math.PI * Math.min(9000, 700 + 440 * 2 ** ((this.note - 69) / 12) * 2.5)) / this.ctxRate); }
 
   get active(): boolean { return this.s !== null; }
 
@@ -51,7 +60,7 @@ export class SamplerVoice {
 
   stop(): void {
     if (this.s) this.s.users = Math.max(0, (this.s.users ?? 1) - 1);
-    this.s = null; this.note = -1; this.bus = null;
+    this.s = null; this.note = -1; this.bus = null; this.strip = null;
   }
 
   /** Soma a voz em out[from..to). Devolve false quando terminou. */
@@ -68,15 +77,17 @@ export class SamplerVoice {
     // até onde há áudio agora: cabeça, cauda parcial (primeiros segundos) ou cauda completa
     const avail = tail ? Math.min(s.totalFrames, ts + tl!.length) : hf;
     const { oL, oR } = this, om = oL + oR;
-    const end = avail - 3 - om;
+    const lp = s.loop, l1 = lp ? lp[1] : Infinity, ll = lp ? lp[1] - lp[0] : 0;
+    const end = lp ? Infinity : avail - 3 - om;
     const fadeAt = avail < s.totalFrames ? avail - om - Math.max(1, ov) : Infinity;
     let { pos, env, fadeStep } = this;
     const { inc, relCoef } = this;
-    const { cL, cR } = this; let pk = 0;
+    const { cL, cR, mixLp, lpK, attStep } = this; let { zL, zR, att } = this, pk = 0;
     for (let i = from; i < to; i++) {
       if (pos >= end || env <= (fadeStep ? 0 : SILENCE)) { this.stop(); return false; }
       // falta áudio adiante (cauda ainda não chegou): some suavemente no que resta
       if (!fadeStep && pos >= fadeAt) { fadeStep = (env * inc) / Math.max(1, avail - om - pos); this.tailMiss = true; }
+      if (pos >= l1) pos -= ll;
       const i0 = pos | 0, f = pos - i0;
       let a0, a1, a2, a3, b0, b1, b2, b3;
       const l0 = i0 + oL, r0 = i0 + oR;
@@ -95,14 +106,17 @@ export class SamplerVoice {
       }
       const t = i / n;
       const e = S * env * g;
-      const yl = herm(a0, a1, a2, a3, f) * e * cL;
+      let yl = herm(a0, a1, a2, a3, f) * e * cL, yr = herm(b0, b1, b2, b3, f) * e * cR;
+      if (mixLp) { zL += (yl - zL) * lpK; zR += (yr - zR) * lpK; yl += (zL - yl) * mixLp; yr += (zR - yr) * mixLp; }
+      if (att < 1) { const q = att * att * (3 - 2 * att); yl *= q; yr *= q; att += attStep; }
       if (yl > pk) pk = yl; else if (-yl > pk) pk = -yl;
       outL[i] += yl * (bus.prevL + (bus.curL - bus.prevL) * t);
-      outR[i] += herm(b0, b1, b2, b3, f) * e * cR * (bus.prevR + (bus.curR - bus.prevR) * t);
+      outR[i] += yr * (bus.prevR + (bus.curR - bus.prevR) * t);
       pos += inc;
       if (fadeStep) env -= fadeStep; else env *= relCoef;
     }
     this.level += (pk - this.level) * (pk > this.level ? 1 : 0.1);
+    this.zL = Math.abs(zL) < 1e-20 ? 0 : zL; this.zR = Math.abs(zR) < 1e-20 ? 0 : zR; this.att = att;
     this.pos = pos; this.env = env; this.fadeStep = fadeStep;
     return true;
   }

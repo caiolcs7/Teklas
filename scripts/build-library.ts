@@ -1,0 +1,114 @@
+// Fábrica dos timbres além do piano principal. npx vite-node scripts/build-library.ts <pasta com os clones> [id...]
+import { readdirSync, readFileSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { SR, type St, read, write, pool, slice, fadeOut, bounds, level, resample, loop, cents, octave } from './audio';
+import { PATCHES, organF, reseed } from './synth';
+
+const src = process.argv[2], only = process.argv.slice(3);
+type Zone = { file: string; root: number; lo: number; hi: number; name: string };
+type Out = { id: string; root: number; velLow: number; velHigh: number; tune: number; gl: number; gr: number; lag: number; head: string; tail: string | null; headFrames: number; tailStart: number; totalFrames: number; tail2?: string | null; tail2Start?: number; loop?: [number, number]; mono?: boolean };
+type Ent = Out & { lev: number; c: number; k?: number; bal?: number };
+const PC: Record<string, number> = { c: 0, 'c#': 1, db: 1, d: 2, 'd#': 3, eb: 3, e: 4, f: 5, 'f#': 6, gb: 6, g: 7, 'g#': 8, ab: 8, a: 9, 'a#': 10, bb: 10, b: 11 };
+const key = (s: string) => (/^\d+$/.test(s) ? +s : (() => { const m = /^([A-Ga-g][#b]?)(-?\d)$/.exec(s)!; return PC[m[1].toLowerCase()] + 12 * (+m[2] + 1); })());
+const HEAD = SR, OV = SR / 10, T1 = 3 * SR;
+
+/** leitor de SFZ: herda grupo, aceita #define e valores com espaço no nome do arquivo */
+function sfz(dir: string, file: string, base = ''): Zone[] {
+  let t = readFileSync(join(dir, file), 'utf8').replace(/\r/g, '').replace(/\/\/.*$/gm, ''); const def = [...t.matchAll(/#define (\$\w+) (\S+)/g)]; for (const [, k, v] of def) t = t.split(k).join(v);
+  const out: Zone[] = []; let g: Record<string, string> = {}, r: Record<string, string> = {};
+  for (const [, h, body] of t.matchAll(/<(\w+)>([^<]*)/g)) { const o: Record<string, string> = {}; for (const m of body.matchAll(/(\w+)=(.*?)(?=\s+\w+=|\s*\n|\s*$)/g)) o[m[1]] = m[2].trim();
+    if (h === 'group') g = o; else if (h === 'region') { r = { ...g, ...o }; if (r.sample) out.push({ file: join(dir, base, r.sample), root: key(r.pitch_keycenter ?? r.key ?? r.lokey), lo: +(r.lovel ?? 1), hi: +(r.hivel ?? 127), name: r.sample }); } }
+  const seen = new Set<string>(); return out.filter((z) => { const k = `${z.file}:${z.lo}`; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+/** pasta com nomes tipo X_C#4_vl2.wav; a convenção de oitava é decidida pelo som */
+async function folder(dir: string, re: RegExp, vel: [string, number, number][], oct?: number): Promise<Zone[]> {
+  const fs = readdirSync(dir).filter((f) => re.test(f)).map((f) => { const m = re.exec(f)!; return { f, pc: PC[m[1].toLowerCase()], o: +m[2], v: m[3] ?? '' }; });
+  const pick = fs.filter((x) => x.o >= 2 && x.o <= 4).slice(0, 9); let two = 0; await pool(pick, async (x) => { if (octave(await read(join(dir, x.f)), x.pc, x.o) === 2) two++; });
+  const add = oct ?? (two > pick.length / 2 ? 2 : 1); console.log(' oitavas', dir.split('/').slice(-2).join('/'), two, '/', pick.length);
+  return fs.flatMap((x) => { const v = vel.find((q) => q[0] === x.v); return v ? [{ file: join(dir, x.f), root: x.pc + 12 * (x.o + add), lo: v[1], hi: v[2], name: x.f }] : []; });
+}
+const poly = (X: number[], Y: number[]) => { const n = Math.min(3, X.length), A = [...Array(n).keys()].map((i) => [...Array(n).keys()].map((j) => X.reduce((s, x) => s + x ** (i + j), 0)).concat(X.reduce((s, x, k) => s + Y[k] * x ** i, 0))); for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) if (k !== i) { const f = A[k][i] / A[i][i]; for (let j = i; j <= n; j++) A[k][j] -= f * A[i][j]; } return (x: number) => A.reduce((s, r, i) => s + (r[n] / r[i]) * x ** i, 0); };
+const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
+
+/** leva o pico a 0,8 antes de codificar (aproveita os 16 bits na memória); devolve o ganho usado */
+function normal(x: St): number { let pk = 1e-6; for (const c of x) for (const v of c) if (Math.abs(v) > pk) pk = Math.abs(v); const g = 0.8 / pk; for (const c of x) for (let i = 0; i < c.length; i++) c[i] *= g; return g; }
+/** atraso entre microfones que mais soma em mono (±2 ms) e desequilíbrio entre canais */
+function align([L, R]: St): { lag: number; corr: number; bal: number } {
+  const n = Math.min(12000, L.length - 200); let a = 0, b = 0; for (let i = 100; i < n; i++) { a += L[i] ** 2; b += R[i] ** 2; } let best = 0, bv = -9;
+  for (let d = -96; d <= 96; d++) { let s = 0; for (let i = 100; i < n; i++) s += L[i] * R[i + d]; s = s / Math.sqrt(a * b + 1e-12) - Math.abs(d) * 0.002; if (s > bv) { bv = s; best = d; } } return { lag: best, corr: bv, bal: 10 * Math.log10((a + 1e-9) / (b + 1e-9)) };
+}
+
+type Spec = { zones: () => Promise<Zone[]>; credit: string; mono?: boolean; rel?: () => Promise<Zone[]>; partial?: (m: number) => number; loop?: [number, number, number]; ref?: number; tilt?: number; tune?: boolean };
+async function build(id: string, s: Spec): Promise<void> {
+  const out = join('public/samples', id); rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
+  const zones = await s.zones(); const E: Ent[] = []; if (!zones.length) throw new Error(id);
+  await pool(zones, async (z) => {
+    const raw = await read(z.file), [a, b] = bounds(raw), x = slice(raw, a, b), up = normal(x), n = x[0].length; const nm = `${z.root}v${z.lo}`;
+    const e = { id: `${id}:${nm}`, root: z.root, velLow: z.lo, velHigh: z.hi, tune: 0, gl: 1, gr: 1, lag: 0, tail: null as string | null, mono: s.mono || undefined, lev: 0, c: 0 } as Ent;
+    const o = { mono: s.mono };
+    if (s.loop) { // sustentado: laço longo com emenda, tudo na memória
+      const [la, lb, xf] = s.loop.map((q) => q * SR), end = Math.min(lb, n - SR * 0.6); const y = loop(x, la, Math.round(end), Math.min(xf, la)); await write(join(out, `${nm}.ogg`), y, { kbps: 192 });
+      Object.assign(e, { head: `${nm}.ogg`, headFrames: y[0].length, tailStart: y[0].length, totalFrames: y[0].length, loop: [la, Math.round(end)] }); e.lev = level(x, SR, SR * 3);
+    } else {
+      const tail = n > HEAD + OV, two = n > HEAD + T1 + 2 * OV; await write(join(out, `${nm}.h.ogg`), tail ? slice(x, 0, HEAD) : fadeOut(slice(x, 0, n), SR / 4), o);
+      if (tail) await write(join(out, `${nm}.t.ogg`), two ? slice(x, HEAD - OV, HEAD + T1) : fadeOut(slice(x, HEAD - OV, n), SR / 2), o); if (two) await write(join(out, `${nm}.t2.ogg`), fadeOut(slice(x, HEAD + T1 - OV, n), SR), o);
+      Object.assign(e, { head: `${nm}.h.ogg`, tail: tail ? `${nm}.t.ogg` : null, headFrames: tail ? HEAD : n, tailStart: tail ? HEAD - OV : n, totalFrames: n, tail2: two ? `${nm}.t2.ogg` : null, tail2Start: two ? T1 : 0 }); e.lev = level(x, 0, Math.min(n, SR / 2));
+    }
+    // gravação baixa demais: levantar traria o chiado junto; a tecla vizinha cobre
+    if (up > 60) { console.log('  descartado (baixo demais):', z.name); return; }
+    if (!s.mono && !s.loop) { const q = align(x); e.lag = q.lag; e.k = q.corr; e.bal = q.bal; }
+    if (s.tune !== false) e.c = cents(x, z.root, s.partial?.(z.root) ?? (z.root < 45 ? 2 : 1), s.loop ? SR : 4800); E.push(e);
+  });
+  finish(id, E, s); if (s.rel) { const R = await s.rel(); const rel: { id: string; file: string; root: number; gain: number }[] = []; await pool(R, async (z) => { const raw = await read(z.file), [a, b] = bounds(raw, -30, -60), f = `rel${z.root}.ogg`; await write(join(out, f), fadeOut(slice(raw, a, b), SR / 10), { kbps: 128 }); rel.push({ id: `${id}:rel${z.root}`, file: f, root: z.root, gain: 1 }); }); save(id, E, s.credit, rel); } else save(id, E, s.credit);
+}
+function finish(id: string, E: Ent[], s: { ref?: number; tilt?: number }): void {
+  const roots = [...new Set(E.map((e) => e.root))].sort((a, b) => a - b), X = (r: number) => (r - 64) / 40; const L = roots.map((r) => med(E.filter((e) => e.root === r).map((e) => e.lev))); const f = poly(roots.map(X), L), mid = f(X(64)); const ref = s.ref ?? -17;
+  // teclas iguais, com a inclinação natural limitada; afinação: mediana por tecla, sem saltos contra as vizinhas
+  const T = roots.map((r) => -med(E.filter((x) => x.root === r).map((x) => x.c))), sm = id.startsWith('orgao-') && !SPECS[id] ? T : T.map((t, i) => { const m = med(T.slice(Math.max(0, i - 2), i + 3)); return Math.abs(t - m) > 12 ? m : t; });
+  for (const e of E) {
+    const i = roots.indexOf(e.root), g = 10 ** ((ref + Math.max(-7, Math.min(4, (f(X(e.root)) - mid) * (s.tilt ?? 0.8))) - e.lev) / 20), same = E.filter((x) => x.root === e.root), q = same.reduce((a, b) => ((b.k ?? 0) > (a.k ?? 0) ? b : a));
+    const c = Math.max(-6, Math.min(6, -(q.bal ?? 0) * 0.4)); e.gl = +(g * 10 ** (c / 20)).toFixed(4); e.gr = +(g * 10 ** (-c / 20)).toFixed(4); e.lag = q.lag; e.tune = Math.round(10 *Math.max(-30, Math.min(30, sm[i]))) / 10 || 0;
+  }
+  console.log(id.padEnd(18), `${E.length} samples, raízes ${roots[0]}–${roots.at(-1)} (${roots.length}), correção de nível até ${Math.max(...E.map((e) => Math.abs(e.lev - med(L)))).toFixed(1)} dB, afinação ${Math.min(...E.map((e) => e.tune))}..${Math.max(...E.map((e) => e.tune))}`);
+}
+function save(id: string, E: Ent[], credit: string, release: unknown[] = []): void {
+  E.sort((a, b) => a.velLow - b.velLow || a.root - b.root); const set = E.map(({ lev: _l, c: _c, k: _k, bal: _b, ...e }) => e);
+  writeFileSync(join('public/samples', id, 'manifest.json'), JSON.stringify({ version: `${id}-2`, instrument: id, credit, sets: { alta: set, leve: set }, release, pedal: [] }));
+}
+async function synth(id: string): Promise<void> {
+  const p = PATCHES[id], out = join('public/samples', id); rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); const E: Ent[] = []; const roots: number[] = []; for (let r = p.lo; r <= p.hi; r += p.step) roots.push(r);
+  const mono = id.startsWith('orgao') || id === 'baixo-synth';
+  await pool(roots, async (r) => { reseed(r); const f = 440 * 2 ** ((r - 69) / 12); let x = p.make(f, r); let lp: [number, number] | undefined;
+    if (p.loop) { lp = [Math.round(p.loop[0] * SR), Math.round(p.loop[1] * SR)]; x = loop(x, lp[0], lp[1], (p.xf ?? 0) * SR, p.coherent); } else fadeOut(x, SR / 4);
+    let pk = 0; for (const c of x) for (const v of c) pk = Math.max(pk, Math.abs(v)); for (const c of x) for (let i = 0; i < c.length; i++) c[i] *= 0.7 / pk; await write(join(out, `${r}.ogg`), x, { mono });
+    const n = x[0].length; E.push({ id: `${id}:${r}`, root: r, velLow: 1, velHigh: 127, tune: 0, gl: 1, gr: 1, lag: 0, head: `${r}.ogg`, tail: null, headFrames: n, tailStart: n, totalFrames: n, loop: lp, mono: mono || undefined, lev: lp ? level(x, lp[0], Math.min(lp[1], lp[0] + 2 * SR)) : level(x, 0, SR / 2), c: id.startsWith('orgao') ? 1200 * Math.log2(organF(r) / f) : 0 }); });
+  finish(id, E, { ref: p.loop ? -20 : -17, tilt: 0.4 }); save(id, E, 'Síntese própria do Teklas.');
+}
+
+const V = 'VCSL/', S = 'VSCO-2-CE/Strings/', G = 'GregSullivan.E-Pianos/';
+/** naipe completo: para cada nota mistura violinos, violas, violoncelos e a oitava grave */
+async function strings(): Promise<Zone[]> {
+  const tmp = join(src, '../strings-mix'); mkdirSync(tmp, { recursive: true });
+  const sec: [string, Zone[], number, number, number][] = [
+    ['vc', await folder(join(src, S, 'Cello Section/susvib'), /_([A-G]#?)(\d)_(v3)_1\.wav$/, [['v3', 1, 127]]), 24, 67, -0.35], ['va', await folder(join(src, S, 'Viola Section/susvib'), /_([A-G]#?)(\d)_(v2)_1\.wav$/, [['v2', 1, 127]]), 48, 79, 0.3], ['vn', await folder(join(src, S, 'Violin Section/susVib'), /_([A-G]#?)(\d)_(v2)\.wav$/, [['v2', 1, 127]]), 55, 100, -0.15]];
+  const out: Zone[] = []; const cache = new Map<string, Promise<St>>(); const get = (f: string) => { let p = cache.get(f); if (!p) { p = read(f).then((x) => { const [a, b] = bounds(x, -30); return slice(x, a, b); }); cache.set(f, p); } return p; };
+  const roots: number[] = []; for (let r = 36; r <= 93; r += 3) roots.push(r);
+  await pool(roots, async (r) => { const L = new Float32Array(SR * 8), R = new Float32Array(SR * 8); let k = 0;
+    for (const [, z, lo, hi, pan] of sec) for (const [shift, g] of [[0, 1], [-12, 0.35]] as const) { const n = r + shift; if (n < lo || n > hi || (shift && r < 60)) continue; const near = [...z].sort((a, b) => Math.abs(a.root - n) - Math.abs(b.root - n))[0]; if (Math.abs(near.root - n) > 5) continue; k++;
+      const x = await get(near.file), c = cents(x, near.root, 1, SR), y = resample(x, 2 ** ((n - near.root - c / 100) / 12)), lev = 10 ** ((-20 - level(y, SR, SR * 3)) / 20) * g, off = k * 260; for (let i = 0; i < L.length - off; i++) { const w = Math.min(1, Math.max(0, (y[0].length - 4800 - i) / 4800)); L[i + off] += (y[0][i] ?? 0) * lev * (1 - pan) * w; R[i + off] += (y[1][i] ?? 0) * lev * (1 + pan) * w; } }
+    const f = join(tmp, `${r}.ogg`); let pk = 0; for (const c of [L, R]) for (const v of c) pk = Math.max(pk, Math.abs(v)); await write(f, [L.map((v) => (v * 0.7) / pk), R.map((v) => (v * 0.7) / pk)], { kbps: 320 }); out.push({ file: f, root: r, lo: 1, hi: 127, name: `${r}` }); }, 3); return out;
+}
+const SPECS: Record<string, Spec> = {
+  rhodes: { zones: async () => sfz(join(src, 'jlearman.jRhodes3d'), 'jRhodes3d-mono-no-xfade.sfz', 'jRhodes3d-mono'), mono: true, credit: 'Baseado em jRhodes3d, de Jeff Learman (CC BY 4.0), github.com/sfzinstruments/jlearman.jRhodes3d.' },
+  wurlitzer: { zones: async () => sfz(join(src, G, 'Wurlitzer EP200'), 'Wurlitzer EP200.sfz', 'Samples'), mono: true, credit: 'Wurlitzer EP200 de Greg Sullivan (CC BY 3.0).' },
+  cp80: { zones: async () => sfz(join(src, G, 'CP80'), 'CP80.sfz', 'Samples'), mono: true, credit: 'CP-80 de Greg Sullivan (CC BY 3.0).' },
+  steinway: { zones: () => folder(join(src, V, 'Chordophones/Zithers/Grand Piano, Steinway B/NoSus'), /_([A-G]#?)(\d)_(vl\d)_rr1\.wav$/, [['vl2', 1, 58], ['vl3', 59, 97], ['vl4', 98, 127]]), rel: () => folder(join(src, V, 'Chordophones/Zithers/Grand Piano, Steinway B/Rel'), /_([A-G]#?)(\d)_(vl3)_rr1\.wav$/, [['vl3', 1, 127]]), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: 'Steinway B da Versilian Community Sample Library (CC0).' },
+  vertical: { zones: async () => sfz(join(src, 'upright-piano-KW'), 'UprightPianoKW-20220221.sfz').map((z) => ({ ...z, lo: z.hi === 80 ? 1 : 81 })), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: 'Upright Piano KW, FreePats (CC0).' },
+  dx: { zones: () => folder(join(src, V, 'Electrophones/TX81Z/FM Piano'), /_([A-G]#?)(\d)_(vl\d)\.wav$/, [['vl1', 1, 60], ['vl2', 61, 100], ['vl3', 101, 127]]), mono: true, credit: 'FM Piano (TX81Z) da Versilian Community Sample Library (CC0).' },
+  harpa: { zones: () => folder(join(src, S, 'Harp'), /_([A-G]#?)(\d)_(m?[fp]+)\.wav$/, [['mf', 1, 127], ['f', 1, 127], ['mp', 1, 127]]), credit: 'Harpa da VSCO 2 Community Edition (CC0).' },
+  cordas: { zones: strings, loop: [2, 6.2, 1.6], ref: -20, tune: false, credit: 'Naipe montado a partir da VSCO 2 Community Edition (CC0).' },
+  'orgao-tubos': { zones: () => folder(join(src, V, 'Aerophones/Edge-blown Aerophones/Pipe Organ/Loud'), /_([A-G]#?)(\d)\.wav$/, [['', 1, 127]], 2), loop: [1.5, 5, 1], ref: -20, credit: 'Órgão de tubos da Versilian Community Sample Library (CC0).' },
+  'orgao-flautas': { zones: () => folder(join(src, V, 'Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet'), /_([A-G]#?)(\d)_(rr1)\.wav$/, [['rr1', 1, 127]]), loop: [1.5, 5, 1], ref: -20, credit: 'Órgão de tubos (flautas) da Versilian Community Sample Library (CC0).' },
+};
+for (const id of only.length ? only : [...Object.keys(SPECS), ...Object.keys(PATCHES)]) { if (SPECS[id]) await build(id, SPECS[id]); else await synth(id); }
+if (!existsSync('public/samples')) throw new Error('saída');

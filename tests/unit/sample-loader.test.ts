@@ -78,3 +78,12 @@ describe('TailService em duas partes', () => {
     expect(sent[1]).toBeGreaterThan(sent[0]);
   });
 });
+
+import { sealLoop } from '../../src/samples/convert';
+describe('sealLoop', () => {
+  for (const [a, b] of [[4000, 9000], [3675.3, 8268.9]]) it(`a volta do laço é contínua (${a}–${b})`, () => {
+    const n = 9600, w = (2 * Math.PI * 25) / (b - a), h = new Int16Array(n); for (let i = 0; i < n; i++) h[i] = Math.round(8000 * Math.sin(w * i) + (Math.random() - 0.5) * 60);
+    sealLoop(h, a, b); const at = (p: number) => { const k = Math.floor(p); return h[k] + (h[k + 1] - h[k]) * (p - k); };
+    for (const d of [0, 1, 2]) expect(Math.abs(at(b + d - 0.001) - at(a + d - 0.001))).toBeLessThan(12); // sem a costura, o ruído daria até 60
+  });
+});

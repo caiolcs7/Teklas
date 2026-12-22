@@ -21,6 +21,10 @@ Antes: teclado ligado e cabo USB conectado ao PC ou ao celular. Volume do sistem
 | 14 | Tocar todas as teclas uma a uma com a mesma força | Volume igual de uma tecla para a outra | | |
 | 15 | Ligar numa caixa só (mono), com "Saída mono" em Ajustes | Nenhuma nota some ou fica fraca | | |
 | 16 | Celular antigo: 5 minutos com pedal e acordes cheios | Sem estalos (o app reduz vozes sozinho) | | |
+| 17 | Passar pelos 20 presets tocando o mesmo trecho | Volumes parecidos; anotar os timbres que não agradarem | | |
+| 18 | Órgão gospel: Efeitos, Leslie, alternar Lento e Rápido segurando um acorde | A rotação acelera e desacelera aos poucos | | |
+| 19 | Segurar um pad por 1 minuto | Som contínuo, sem emenda audível | | |
+| 20 | Trocar o tipo de reverb com o pedal pressionado | A cauda anterior termina naturalmente | | |
 
 Anote valores e problemas em cada célula. Se o item 10 passar de 20 ms no Windows, informe o modelo da
 placa de som ou interface: o próximo passo é testar com uma interface de áudio USB.

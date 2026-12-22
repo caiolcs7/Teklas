@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { INSTRUMENTS } from '../core/instruments';
   import type { Layer } from '../core/types';
   import Stepper from './Stepper.svelte';
   import Fader from './Fader.svelte';
 
-  let { layer, color, index, zoneLabel, hit, onchange, onlive, onremove }:
+  let { layer, color, index, zoneLabel, hit, onchange, onlive, onremove, onpick }:
     { layer: Layer; color: string; index: number; zoneLabel: string; hit: { n: number; v: number };
-      onchange: (l: Layer) => void; onlive: (vol: number, pan: number) => void; onremove?: () => void } = $props();
+      onchange: (l: Layer) => void; onlive: (vol: number, pan: number) => void; onremove?: () => void; onpick: () => void } = $props();
   const set = <K extends keyof Layer>(k: K, v: Layer[K]) => onchange({ ...layer, [k]: v });
   let meter: HTMLDivElement;
   let anim: Animation | null = null;
@@ -23,7 +24,7 @@
   <header>
     <button type="button" class="pw" aria-pressed={layer.enabled} aria-label="Ligar camada {index + 1}"
       onclick={() => set('enabled', !layer.enabled)}>{index + 1}</button>
-    <div class="nm"><strong>Piano de cauda</strong><small>{zoneLabel}</small></div>
+    <button type="button" class="nm" onclick={onpick} aria-label="Trocar o som da camada {index + 1}"><strong>{INSTRUMENTS[layer.instrument]?.name}</strong><small>{zoneLabel}</small></button>
     {#if onremove}<button type="button" class="x" aria-label="Remover camada" onclick={onremove}>×</button>{/if}
   </header>
   <div class="body">
@@ -58,7 +59,9 @@
   header { display: flex; align-items: stretch; gap: 12px; }
   .pw { width: 56px; height: 56px; border: 2px solid var(--line); border-radius: 3px; font: 800 26px var(--f); background: none; color: var(--mut); }
   .pw[aria-pressed='true'] { background: var(--c); border-color: var(--c); color: #0f1b1c; }
-  .nm { display: grid; flex: 1; align-content: center; }
+  .nm { display: grid; flex: 1; align-content: center; text-align: left; background: none; border: 0; padding: 0; }
+  .nm strong { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
+  .nm:active strong { text-decoration-color: var(--c); }
   .nm strong { font: 700 19px/1.15 var(--f); }
   .nm small { color: var(--mut); font-size: 15px; }
   .x { width: 56px; background: none; border: 0; color: var(--mut); font-size: 26px; }

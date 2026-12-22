@@ -10,6 +10,8 @@ export type SampleRef = {
   tune?: number; // cents
   /** calibração: ganho por canal e atraso do canal direito em frames (alinha os microfones; mono sem cancelamento) */
   gl?: number; gr?: number; lag?: number;
+  /** laço de sustentação em frames (pode ser fracionário fora de 48 kHz) */
+  loop?: [number, number];
   rate: number;
   head: Int16Array[]; // [L, R]
   headFrames: number;
@@ -24,11 +26,12 @@ export type SampleRef = {
 export type ManifestEntry = {
   id: string; root: number; velLow: number; velHigh: number; tune: number;
   gl?: number; gr?: number; lag?: number;
+  loop?: [number, number]; mono?: boolean;
   head: string; tail: string | null; headFrames: number; tailStart: number; totalFrames: number;
   /** resto da cauda, depois dos primeiros segundos (null se a cauda é curta) */
   tail2?: string | null; tail2Start?: number;
 };
-export type Extra = { id: string; file: string; root: number };
+export type Extra = { id: string; file: string; root: number; gain?: number };
 export type Quality = 'alta' | 'leve';
 export type Manifest = {
   version: string; instrument: string; credit: string;

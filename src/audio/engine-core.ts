@@ -5,12 +5,14 @@ import { pickSample, type SampleRef } from '../samples/manifest';
 import { SamplerVoice } from './sampler-voice';
 import { VoiceManager } from './voice-manager';
 import { Master } from './master';
-import { Bus } from './bus';
+import { Strip } from './strip';
+import { INSTRUMENTS } from '../core/instruments';
 
 export type EngineMsg =
   | { t: 'midi'; d: Uint8Array; at?: number }
   | { t: 'preset'; p: Preset }
   | { t: 'samples'; instrument: string; s: SampleRef[]; append?: boolean }
+  | { t: 'unload'; instrument: string }
   | { t: 'tail'; id: string; data: Int16Array[] }
   | { t: 'tailFailed'; id: string }
   | { t: 'gain'; layerId: number; vol: number; pan: number }
@@ -45,8 +47,8 @@ export function releaseFor(note: number): number {
  * Cor do timbre: como o nível é calibrado, dá para usar uma camada mais (ou menos) brilhante da própria
  * gravação sem mudar o volume. O pianíssimo quase não se desloca, para continuar macio.
  */
-export function colorVel(vel: number, bright: number): number {
-  return Math.max(1, Math.min(127, vel + (16 + bright * 22) * Math.min(1, vel / 50)));
+export function colorVel(vel: number, bright: number, amount = 1): number {
+  return Math.max(1, Math.min(127, vel + (16 + bright * 22) * amount * Math.min(1, vel / 50)));
 }
 
 export class EngineCore {
@@ -59,14 +61,14 @@ export class EngineCore {
   private spare: SamplerVoice[] = [];
   private fx: SamplerVoice[] = [];
   private fxNext = 0;
-  private fxBus = new Bus();
-  /** ganho por camada do preset atual; um preset novo ganha buses novos e as notas antigas ficam nos seus */
-  private buses = new Map<number, Bus>();
+  /** canais do preset atual; ao trocar de preset os antigos continuam (com seu som) até as notas acabarem */
+  private strips = new Map<number, Strip>();
+  private retired: Strip[] = [];
   private busK: number;
   private held = new Map<number, string[]>();
   private clock = 0;
   private master: Master;
-  private levelOf = (v: number) => this.voices[v].level * (this.voices[v].bus?.curL ?? 0);
+  private levelOf = (v: number) => this.voices[v].level * ((this.voices[v].strip as Strip | null)?.gain.curL ?? 0);
   private outbox: EngineOut[] = [];
   private outSpare: EngineOut[] = [];
   private need = (id: string) => this.outbox.push({ t: 'need', id });
@@ -92,9 +94,10 @@ export class EngineCore {
     switch (m.t) {
       case 'preset': this.setPreset(m.p); break;
       case 'samples': this.addSamples(m.instrument, m.s, m.append); break;
+      case 'unload': this.unload(m.instrument); break;
       case 'tail': this.addTail(m.id, m.data); break;
       case 'tailFailed': { const x = this.byId.get(m.id); if (x) x.tailPending = false; break; }
-      case 'gain': { const p = this.preset; this.buses.get(m.layerId)?.set(taper(m.vol) * (p?.masterVolume ?? 1) * HEADROOM, m.pan); break; }
+      case 'gain': { const c = this.strips.get(m.layerId); if (c) c.gain.set(this.gainOf(m.vol, c.inst), m.pan); break; }
       case 'timing':
         this.precise = m.precise;
         if (!m.precise) { const q = this.queue; this.queue = []; for (const e of q) this.midi(e.d); }
@@ -126,25 +129,20 @@ export class EngineCore {
   activeVoices(): number { let n = 0; for (const v of this.voices) if (v.active) n++; return n; }
   activeNotes(): number[] { return [...this.held.keys()].sort((a, b) => a - b); }
 
+  private gainOf(vol: number, inst: string): number { return taper(vol) * (this.preset?.masterVolume ?? 1) * HEADROOM * (INSTRUMENTS[inst]?.gain ?? 1); }
+
+  private retire(c: Strip): void { const g = c.gain; g.tgtL = g.prevL = g.curL; g.tgtR = g.prevR = g.curR; if (!c.asleep) this.retired.push(c); }
+
   private setPreset(p: Preset): void {
-    const same = this.preset?.id === p.id;
-    if (!same) {
-      // buses antigos congelam no valor atual: notas antigas não mudam nem "zumbem"
-      for (const b of this.buses.values()) { b.tgtL = b.prevL = b.curL; b.tgtR = b.prevR = b.curR; }
-      this.buses = new Map();
-    }
-    for (const l of p.layers) {
-      let b = this.buses.get(l.id);
-      const fresh = !b;
-      if (!b) { b = new Bus(); this.buses.set(l.id, b); }
-      b.set(taper(l.volume) * p.masterVolume * HEADROOM, l.pan);
-      if (fresh) b.snap();
-    }
-    const firstFx = !this.preset;
-    this.master.setTone(p.tone, firstFx);
-    this.fxBus.set(p.masterVolume * HEADROOM, 0);
-    if (firstFx) this.fxBus.snap();
+    const same = this.preset?.id === p.id, first = !this.preset;
     this.preset = p;
+    for (const [id, c] of this.strips) { const l = p.layers.find((x) => x.id === id); if (!same || !l || l.instrument !== c.inst) { this.retire(c); this.strips.delete(id); } }
+    for (const l of p.layers) {
+      let c = this.strips.get(l.id); const fresh = !c;
+      if (!c) { c = new Strip(this.sampleRate, l); this.strips.set(l.id, c); } else c.set(l.fx);
+      c.gain.set(this.gainOf(l.volume, l.instrument), l.pan); if (fresh) c.gain.snap();
+    }
+    this.master.set(p, first);
   }
 
   /** substitui pelo id: reenviar (nova tentativa de carga) não duplica nem separa objetos */
@@ -158,6 +156,11 @@ export class EngineCore {
       this.byId.set(x.id, x);
     }
     this.samples.set(inst, out);
+  }
+
+  /** libera a memória de um instrumento fora de uso; vozes que ainda soam seguem com a sua referência */
+  private unload(inst: string): void {
+    for (const k of [inst, `${inst}:rel`, `${inst}:pedal`]) { for (const s of this.samples.get(k) ?? []) { this.byId.delete(s.id); const f = this.lru.get(s.id); if (f !== undefined) { this.lru.delete(s.id); this.tailFrames -= f; } } this.samples.delete(k); }
   }
 
   private addTail(id: string, data: Int16Array[]): void {
@@ -191,12 +194,10 @@ export class EngineCore {
   }
 
   private sustain(on: boolean): void {
-    if (on !== this.pedal) this.fxHit(`${this.instrumentOf(0)}:pedal`, on ? 'D' : 'U', PEDAL_LEVEL);
+    if (on !== this.pedal) for (const c of this.strips.values()) if (this.samples.has(`${c.inst}:pedal`)) { this.fxHit(`${c.inst}:pedal`, on ? 'D' : 'U', PEDAL_LEVEL, c); break; }
     this.pedal = on;
     this.releaseVoices(this.vm.setSustain(on), true);
   }
-
-  private instrumentOf(layerIdx: number): string { return this.preset?.layers[layerIdx]?.instrument ?? 'salamander'; }
 
   private noteOn(phys: number, vel: number): void {
     const p = this.preset;
@@ -211,9 +212,14 @@ export class EngineCore {
       const r = this.vm.noteOn(key, this.clock++, this.levelOf);
       this.releaseVoices(r.released, false);
       if (r.stolen !== null) this.toFade(r.stolen);
-      const s = pickSample(set, t.note, colorVel(t.velocity, p.tone.bright));
+      const strip = this.strips.get(layer.id)!, def = INSTRUMENTS[layer.instrument];
+      const cv = colorVel(t.velocity, layer.fx.bright, def?.color ?? 1), s = pickSample(set, t.note, cv);
       const v = this.voices[r.voice];
-      v.start(s, t.note, stageVelGain(t.velocity), this.buses.get(layer.id)!, this.sampleRate, this.need);
+      v.start(s, t.note, stageVelGain(t.velocity, def?.dyn ?? 24), strip.unity, this.sampleRate, this.need);
+      v.strip = strip;
+      if (layer.fx.attack) v.setAttack(layer.fx.attack);
+      const span = s.velHigh - s.velLow;
+      if (def?.dyn && span > 12) v.setSoft(Math.max(0, 1 - (cv - s.velLow) / span) * Math.min(0.65, span / 90));
       v.vel = t.velocity; v.layerId = layer.id; v.inst = layer.instrument;
       if (s.tail) { const f = this.lru.get(s.id)!; this.lru.delete(s.id); this.lru.set(s.id, f); }
       keys.push(key);
@@ -237,16 +243,17 @@ export class EngineCore {
     for (const v of vs) {
       const voice = this.voices[v];
       if (!voice.s) continue;
-      if (noise && voice.note < 89 && k < MAX_NOISE_PER_EVENT) {
+      if (noise && voice.strip && voice.note < 89 && k < MAX_NOISE_PER_EVENT) {
         k++;
-        this.fxHit(`${voice.inst}:rel`, voice.note, RELEASE_LEVEL * scale * (voice.vel / 127) ** 2, voice.bus ?? undefined);
+        this.fxHit(`${voice.inst}:rel`, voice.note, RELEASE_LEVEL * scale * (voice.vel / 127) ** 2, voice.strip as Strip);
       }
-      voice.release(releaseFor(voice.note));
+      const rel = INSTRUMENTS[voice.inst]?.release ?? 'piano';
+      voice.release(rel === 'piano' ? releaseFor(voice.note) : rel * 2.2);
     }
   }
 
   /** voz de efeito (soltura, pedal): `which` é nota (soltura) ou 'D'/'U' (pedal) */
-  private fxHit(inst: string, which: number | 'D' | 'U', gain: number, bus?: Bus): void {
+  private fxHit(inst: string, which: number | 'D' | 'U', gain: number, strip: Strip): void {
     const set = this.samples.get(inst);
     if (!set?.length || gain <= 0) return;
     let s: SampleRef | undefined;
@@ -256,7 +263,8 @@ export class EngineCore {
     const v = this.fx[this.fxNext];
     if (v.active) { this.fx[this.fxNext] = this.takeFade(v) ?? v; }
     const fresh = this.fx[this.fxNext];
-    fresh.start(s, s.root, gain, bus ?? this.fxBus, this.sampleRate);
+    fresh.start(s, s.root, gain, strip.unity, this.sampleRate);
+    fresh.strip = strip;
     this.fxNext = (this.fxNext + 1) % FX_VOICES;
     if (typeof which === 'number') this.stats.releaseHits++; else this.stats.pedalHits++;
   }
@@ -292,10 +300,10 @@ export class EngineCore {
 
   process(outL: Float32Array, outR: Float32Array): void {
     outL.fill(0); outR.fill(0);
-    for (const b of this.buses.values()) b.step(this.busK);
-    this.fxBus.step(this.busK);
+    for (const c of this.strips.values()) { c.gain.step(this.busK); c.clear(); }
+    for (const c of this.retired) c.clear();
     const n = outL.length;
-    if (!this.queue.length) { this.renderAll(outL, outR, 0, n); }
+    if (!this.queue.length) { this.renderAll(0, n); }
     else {
       // tempo preciso: cada evento no seu frame, com 1 bloco de atraso fixo
       let from = 0;
@@ -305,27 +313,50 @@ export class EngineCore {
         if (f > 2 * n) f = from; // horário fora da realidade: toca agora em vez de segurar
         else if (f >= n) break;
         const at = Math.max(from, Math.min(n, f));
-        if (at > from) { this.renderAll(outL, outR, from, at); from = at; }
+        if (at > from) { this.renderAll(from, at); from = at; }
         this.midi(this.queue.shift()!.d);
       }
-      if (from < n) this.renderAll(outL, outR, from, n);
+      if (from < n) this.renderAll(from, n);
     }
-    if (!this.raw) this.master.process(outL, outR); // raw: só as vozes (medições e testes)
+    this.mix(outL, outR);
   }
 
-  private renderAll(outL: Float32Array, outR: Float32Array, from: number, to: number): void {
+  /** efeitos de cada canal, fader e envios; raw: só as vozes (medições e testes) */
+  private mix(outL: Float32Array, outR: Float32Array): void {
+    const m = this.master; m.revL.fill(0); m.revR.fill(0); m.echL.fill(0); m.echR.fill(0);
+    for (const c of this.strips.values()) this.mixStrip(c, outL, outR);
+    for (let i = this.retired.length - 1; i >= 0; i--) { this.mixStrip(this.retired[i], outL, outR); if (this.retired[i].asleep) { this.retired[i] = this.retired[this.retired.length - 1]; this.retired.pop(); } }
+    if (!this.raw) m.process(outL, outR);
+  }
+  private mixStrip(c: Strip, outL: Float32Array, outR: Float32Array): void {
+    let active = false;
+    for (const v of this.voices) if (v.strip === c) { active = true; break; }
+    if (!active) for (const v of this.fading) if (v.strip === c) { active = true; break; }
+    if (!active) for (const v of this.fx) if (v.strip === c) { active = true; break; }
+    if (this.raw) c.asleep = false; else if (!c.process(active || c.fresh, this.pedal)) return;
+    c.fresh = false;
+    const { L, R, gain: g, rev, echo } = c, m = this.master, n = outL.length;
+    for (let i = 0; i < n; i++) {
+      const t = i / n, a = L[i] * (g.prevL + (g.curL - g.prevL) * t), b = R[i] * (g.prevR + (g.curR - g.prevR) * t);
+      outL[i] += a; outR[i] += b; m.revL[i] += a * rev; m.revR[i] += b * rev; m.echL[i] += a * echo; m.echR[i] += b * echo;
+    }
+  }
+
+  private play(v: SamplerVoice, from: number, to: number): boolean { const c = v.strip as Strip | null; if (!c) { v.stop(); return false; } c.wake(); return v.render(c.L, c.R, from, to); }
+
+  private renderAll(from: number, to: number): void {
     for (let v = 0; v < this.voices.length; v++) {
       const voice = this.voices[v];
-      if (voice.active && !voice.render(outL, outR, from, to)) {
+      if (voice.active && !this.play(voice, from, to)) {
         if (voice.tailMiss) this.stats.tailMiss++;
         this.vm.markFree(v);
       }
     }
-    for (const v of this.fx) if (v.active) v.render(outL, outR, from, to);
+    for (const v of this.fx) if (v.active) this.play(v, from, to);
     const fd = this.fading;
     for (let i = fd.length - 1; i >= 0; i--) {
       const f = fd[i];
-      if (!f.render(outL, outR, from, to)) { fd[i] = fd[fd.length - 1]; fd.pop(); this.spare.push(f); }
+      if (!this.play(f, from, to)) { fd[i] = fd[fd.length - 1]; fd.pop(); this.spare.push(f); }
     }
   }
 }

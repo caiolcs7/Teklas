@@ -74,9 +74,10 @@ export class AudioEngine {
   setPrecise(on: boolean): void { this.precise = on; this.node.port.postMessage({ t: 'timing', precise: on }); }
   setPreset(p: Preset): void { this.node.port.postMessage({ t: 'preset', p }); }
   loadSamples(instrument: string, s: SampleRef[], append = true): void {
-    this.node.port.postMessage({ t: 'samples', instrument, s, append }, s.flatMap((x) => x.head.map((d) => d.buffer)));
+    this.node.port.postMessage({ t: 'samples', instrument, s, append }, [...new Set(s.flatMap((x) => x.head.map((d) => d.buffer)))]);
   }
-  sendTail(id: string, data: Int16Array[]): void { this.node.port.postMessage({ t: 'tail', id, data }, data.map((d) => d.buffer)); }
+  unload(instrument: string): void { this.node.port.postMessage({ t: 'unload', instrument }); }
+  sendTail(id: string, data: Int16Array[]): void { this.node.port.postMessage({ t: 'tail', id, data }, [...new Set(data.map((d) => d.buffer))]); }
   tailFailed(id: string): void { this.node.port.postMessage({ t: 'tailFailed', id }); }
   /** volume e pan ao vivo, sem passar pelo preset (arrastar fader) */
   gain(layerId: number, vol: number, pan: number): void { this.node.port.postMessage({ t: 'gain', layerId, vol, pan }); }

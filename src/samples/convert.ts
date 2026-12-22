@@ -23,3 +23,12 @@ export function joinTail(prev: Int16Array, next: Int16Array, at: number, ov: num
   }
   return out;
 }
+
+/**
+ * Costura o laço já decodificado: os 10 ms finais viram o trecho que antecede o início, então a volta é
+ * exata mesmo com o ruído da compressão. a e b podem ser fracionários (contexto fora de 48 kHz).
+ */
+export function sealLoop(h: Int16Array, a: number, b: number): void {
+  const n = 480, end = Math.ceil(b) + 4, len = b - a, src = h.slice(0, Math.min(h.length, Math.ceil(a) + 16));
+  for (let i = Math.floor(b) - n; i < Math.min(h.length, end); i++) { const p = i - len, k = Math.floor(p), f = p - k, v = src[k] + ((src[k + 1] ?? 0) - src[k]) * f, w = Math.min(1, (i - Math.floor(b) + n) / (n - 8)); h[i] = Math.round(h[i] * (1 - w) + v * w); }
+}

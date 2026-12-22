@@ -1,16 +1,17 @@
 // Toca passagens de louvor no motor real (fora do navegador) e mede o resultado. npx vite-node tools/measure-mix.ts [preset]
 import { writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { applyCurve } from '../src/core/velocity';
+import { route } from '../src/core/router';
 import { EngineCore, colorVel } from '../src/audio/engine-core';
 import { FACTORY } from '../src/core/factory';
 import { pickSample, staticSample, type SampleRef } from '../src/samples/manifest';
-import { manifest, longRef, SR, db, power } from './lib';
+import { load, fullRef, SR, db, power } from './lib';
+import { INSTRUMENTS } from '../src/core/instruments';
 import type { Preset } from '../src/core/types';
 
-const E = manifest.sets.alta as unknown as SampleRef[];
-const cache = new Map<string, SampleRef>();
-const need = (n: number, v: number, b: number) => { const e = pickSample(E, n, colorVel(v, b)); if (!cache.has(e.id)) cache.set(e.id, { ...longRef(e as never), gl: e.gl, gr: e.gr, lag: e.lag }); };
+const man = new Map<string, SampleRef[]>(), cache = new Map<string, Map<string, SampleRef>>();
+/** decodifica só o que a passagem usa */
+function need(p: Preset, phys: number, vel: number): void { for (const t of route(p, phys, vel)) { const l = p.layers.find((x) => x.id === t.layerId)!, id = l.instrument; if (!man.has(id)) { man.set(id, load(id).sets.alta as unknown as SampleRef[]); cache.set(id, new Map()); } const e = pickSample(man.get(id)!, t.note, colorVel(t.velocity, l.fx.bright, INSTRUMENTS[id].color)), c = cache.get(id)!; if (!c.has(e.id)) c.set(e.id, fullRef(id, e as never)); } }
 type Ev = [number, number, number, number]; // tempo, status, nota, vel
 const chords = [[36, 43, 60, 64, 67, 72], [43, 50, 59, 62, 67, 74], [45, 52, 60, 64, 69, 76], [41, 48, 60, 65, 69, 77]];
 export function song(base: number, secs = 16): Ev[] {
@@ -24,8 +25,8 @@ export function song(base: number, secs = 16): Ev[] {
 }
 function render(p: Preset, ev: Ev[], secs: number, raw = false) {
   const e = new EngineCore(SR, 96, undefined, raw); e.message({ t: 'preset', p });
-  for (const x of ev) if (x[1] === 0x90) need(x[2], applyCurve(x[3], p.velocityCurve), p.tone.bright);
-  e.message({ t: 'samples', instrument: 'salamander', s: [...cache.values()].map((s) => ({ ...s, users: 0 })) });
+  for (const x of ev) if (x[1] === 0x90) need(p, x[2], x[3]);
+  for (const [id, c] of cache) e.message({ t: 'samples', instrument: id, s: [...c.values()].map((s) => ({ ...s, users: 0 })) });
   const n = Math.ceil((secs * SR) / 128), L = new Float32Array(n * 128), R = new Float32Array(n * 128); let i = 0, vmax = 0; const l = new Float32Array(128), r = new Float32Array(128);
   const t0 = performance.now(); let worst = 0;
   for (let b = 0; b < n; b++) { const t = (b * 128) / SR; while (i < ev.length && ev[i][0] <= t) { const [, s, a, v] = ev[i++]; e.message({ t: 'midi', d: new Uint8Array([s, a, v]) }); }
@@ -41,13 +42,10 @@ function lufs(L: Float32Array, R: Float32Array, name: string) {
 const BANDS = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 function bands(L: Float32Array) { const n = 16384, o = BANDS.map(() => 0); for (let a = 0; a + n < L.length; a += n) { const P = power(L, a, n); BANDS.forEach((f, k) => { for (let i = Math.ceil((f / 1.414) * n / SR); i < Math.min(P.length, (f * 1.414) * n / SR); i++) o[k] += P[i]; }); } const m = 10 * Math.log10(o[5]); return o.map((x) => (10 * Math.log10(x + 1e-9) - m).toFixed(1)).join(' '); }
 
-for (const p of FACTORY.filter((x) => !process.argv[2] || x.name === process.argv[2])) {
-  const row: string[] = [];
-  for (const base of p.id === 'palco' ? [35, 65, 85, 112] : [75]) { const ev = song(base); const { L, R, load, vmax, worst } = render(p, ev, 17); const m = lufs(L, R, `mix-${p.id}-${base}`); const M = L.map((x, i) => (x + R[i]) / 2); const mm = lufs(M, M, 'mono');
-    row.push(`  toque ${base}: ${m.I} LUFS  pico ${m.TP} dBTP  LRA ${m.LRA}  mono ${(mm.I - m.I).toFixed(1)} dB  vozes ${vmax}  CPU ${(load * 100).toFixed(1)}% (pior bloco ${worst.toFixed(2)} ms de 2,67)`); if (base === 65 || base === 75) row.push(`  oitavas ref. 1 kHz [${BANDS.join(' ')}]: ${bands(L)}`); }
-  console.log(p.name); console.log(row.join('\n'));
-}
-if (!process.argv[2]) { // igualdade entre teclas, sem master
-  const p = FACTORY[0], out: number[] = []; for (let n = 28; n <= 103; n++) { const { L, R } = render(p, [[0, 0x90, n, 80]], 0.5, true); let s = 0; for (let i = 0; i < L.length; i++) s += L[i] ** 2 + R[i] ** 2; out.push(db(Math.sqrt(s / L.length / 2))); }
-  const st = out.slice(1).map((x, i) => Math.abs(x - out[i])); console.log('maior salto entre teclas vizinhas (dB):', Math.max(...st).toFixed(1), ' médio:', (st.reduce((a, b) => a + b) / st.length).toFixed(2));
+const arg = process.argv.slice(2), solo = arg[0] === 'solo', keys = arg[0] === 'teclas';
+const list: Preset[] = solo || keys ? Object.keys(INSTRUMENTS).filter((i) => arg.length < 2 || arg.includes(i)).map((i) => ({ ...FACTORY[0], id: `i-${i}`, name: i, comp: solo ? 0.5 : 0, layers: [{ ...FACTORY[0].layers[0], instrument: i, fx: { ...FACTORY[0].layers[0].fx, bright: 0 } }] })) : FACTORY.filter((x) => !arg.length || arg.includes(x.id));
+for (const p of list) {
+  if (keys) { const out: number[] = []; for (let n = 40; n <= 88; n++) { const { L, R } = render(p, [[0, 0x90, n, 85]], 1, true); let q = 0; for (let i = 0; i < L.length; i++) q += L[i] ** 2 + R[i] ** 2; out.push(db(Math.sqrt(q / L.length / 2))); } const st = out.slice(1).map((x, i) => Math.abs(x - out[i])); console.log(p.name.padEnd(20), 'maior salto entre teclas', Math.max(...st).toFixed(1), 'dB em', 41 + st.indexOf(Math.max(...st))); cache.clear(); man.clear(); continue; }
+  const { L, R, load: cpu, vmax } = render(p, song(80, 13), 14); const m = lufs(L, R, `mix-${p.id}`), M = L.map((x, i) => (x + R[i]) / 2), mm = lufs(M, M, `mono-${p.id}`);
+  console.log(p.name.padEnd(20), `${m.I.toFixed(1)} LUFS`, `pico ${m.TP.toFixed(1)}`, `mono ${(mm.I - m.I).toFixed(1)}`, `vozes ${vmax}`, `CPU ${(cpu * 100).toFixed(1)}%`, '|', bands(L)); cache.clear(); man.clear();
 }

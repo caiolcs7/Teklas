@@ -1,38 +1,28 @@
 // Apoio às medições: decodifica os samples publicados e roda o motor real fora do navegador.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { toInt16 } from '../src/samples/convert';
+import { sealLoop, toInt16 } from '../src/samples/convert';
 import { staticSample, type Manifest, type ManifestEntry, type SampleRef } from '../src/samples/manifest';
 
 export const SR = 48000;
-const DIR = 'public/samples/salamander';
-export const manifest: Manifest = JSON.parse(readFileSync(`${DIR}/manifest.json`, 'utf8'));
+const ROOT = 'public/samples';
+export const load = (id: string): Manifest => JSON.parse(readFileSync(`${ROOT}/${id}/manifest.json`, 'utf8'));
+export const manifest: Manifest = load('salamander');
 
-export function decode(file: string): Float32Array[] {
-  const b = execFileSync('ffmpeg', ['-v', 'error', '-i', `${DIR}/${file}`, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
+export function decode(file: string, id = 'salamander'): Float32Array[] {
+  const b = execFileSync('ffmpeg', ['-v', 'error', '-i', `${ROOT}/${id}/${file}`, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
   const x = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
   const n = x.length / 2, L = new Float32Array(n), R = new Float32Array(n);
   for (let i = 0; i < n; i++) { L[i] = x[2 * i]; R[i] = x[2 * i + 1]; }
   return [L, R];
 }
-/** só a cabeça (1 s) como sample estático */
-export function headRef(e: ManifestEntry): SampleRef {
-  return { ...staticSample(e.id, e.root, decode(e.head).map(toInt16), SR), velLow: e.velLow, velHigh: e.velHigh, tune: e.tune };
-}
-/** cabeça + primeira parte da cauda, emendadas (4 s) */
-export function longRef(e: ManifestEntry): SampleRef {
-  const h = decode(e.head), t = e.tail ? decode(e.tail) : null;
-  const full = h.map((c, k) => {
-    if (!t) return c;
-    const out = new Float32Array(e.tailStart + t[k].length);
-    out.set(c);
-    for (let i = 0; i < t[k].length; i++) {
-      const p = e.tailStart + i, w = Math.min(1, i / (e.headFrames - e.tailStart));
-      out[p] = (p < c.length ? c[p] * (1 - w) : 0) + t[k][i] * w;
-    }
-    return out;
-  });
-  return { ...staticSample(e.id, e.root, full.map(toInt16), SR), velLow: e.velLow, velHigh: e.velHigh, tune: e.tune };
+/** sample completo na memória, com calibração e laço */
+export function fullRef(id: string, e: ManifestEntry): SampleRef {
+  let x = decode(e.head, id);
+  const join = (a: Float32Array[], b: Float32Array[], at: number) => a.map((c, k) => { const o = new Float32Array(at + b[k].length), ov = c.length - at; o.set(c.subarray(0, at)); for (let i = 0; i < b[k].length; i++) { const w = Math.min(1, i / ov); o[at + i] = (c[at + i] ?? 0) * (1 - w) + b[k][i] * w; } return o; });
+  if (e.tail) x = join(x, decode(e.tail, id), e.tailStart); if (e.tail2) x = join(x, decode(e.tail2, id), e.tailStart + (e.tail2Start ?? 0));
+  const d = x.map(toInt16); if (e.loop) d.forEach((h) => sealLoop(h, ...e.loop!));
+  return { ...staticSample(e.id, e.root, d, SR), velLow: e.velLow, velHigh: e.velHigh, tune: e.tune, gl: e.gl, gr: e.gr, lag: e.lag, loop: e.loop };
 }
 export const db = (x: number) => 20 * Math.log10(x + 1e-12);
 export function rms(x: Float32Array, a = 0, b = x.length): number { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); }

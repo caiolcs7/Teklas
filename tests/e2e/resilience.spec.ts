@@ -31,9 +31,9 @@ test('falha ao baixar o piano mostra erro e botão de nova tentativa', async ({ 
   await fakeMidi(page);
   await page.route('**/manifest.json', (r) => r.abort());
   await page.goto('/');
-  await expect(page.getByText('Não foi possível carregar o piano')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Não foi possível carregar o som')).toBeVisible({ timeout: 15_000 });
   await page.unroute('**/manifest.json');
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
   await expect(page.getByTestId('progress')).toBeHidden({ timeout: 45_000 });
-  await expect(page.getByText('Não foi possível carregar o piano')).toBeHidden();
+  await expect(page.getByText('Não foi possível carregar o som')).toBeHidden();
 });

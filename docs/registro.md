@@ -19,3 +19,6 @@
 - 2026-12-21: quatro pianos de fábrica: palco, igreja, com banda, oração.
 - 2026-12-21: proteção automática para aparelho lento: mede o custo no aparelho, reduz vozes (sacrifica a mais baixa) e troca o buffer na próxima abertura após 3 falhas.
 - 2026-12-21: visual refeito a pedido: chapado, sem brilho, desfoque ou degradê. Vermelho #E3242F sobre petróleo #0F1B1C, ocre #E3A83B, gelo #A7CCD6, rosa #F3B6AE; fonte Archivo. Substitui a identidade anterior.
+- 2026-12-22: 25 timbres (11 gravados, 14 de síntese própria renderizada offline) e 20 presets de fábrica; origem e licenças em docs/timbres.md. Sonatina descartada por origem incerta.
+- 2026-12-22: cada camada é um canal com equalização do instrumento, drive, movimento (chorus, phaser, tremolo, Leslie) e envios; sete reverbs, eco no andamento e ressonância de cordas com o pedal.
+- 2026-12-22: ao trocar de preset, o canal antigo segue vivo até as notas terminarem; som ainda não carregado mantém o atual tocando até ficar pronto.

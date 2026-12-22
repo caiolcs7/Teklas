@@ -26,6 +26,6 @@ describe('loadManifest', () => {
     expect(Date.now() - t0).toBeLessThan(1000);
   });
   it('sem rede e sem cópia lança erro claro', async () => {
-    await expect(loadManifest('m5', () => Promise.reject(new TypeError('offline')))).rejects.toThrow(/piano/);
+    await expect(loadManifest('m5', () => Promise.reject(new TypeError('offline')))).rejects.toThrow(/som/);
   });
 });
