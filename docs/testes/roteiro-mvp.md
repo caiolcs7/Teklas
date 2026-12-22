@@ -22,9 +22,12 @@ Antes: teclado ligado e cabo USB conectado ao PC ou ao celular. Volume do sistem
 | 15 | Ligar numa caixa só (mono), com "Saída mono" em Ajustes | Nenhuma nota some ou fica fraca | | |
 | 16 | Celular antigo: 5 minutos com pedal e acordes cheios | Sem estalos (o app reduz vozes sozinho) | | |
 | 17 | Passar pelos 20 presets tocando o mesmo trecho | Volumes parecidos; anotar os timbres que não agradarem | | |
-| 18 | Órgão gospel: Efeitos, Leslie, alternar Lento e Rápido segurando um acorde | A rotação acelera e desacelera aos poucos | | |
+| 18 | B3 Gospel: Effects, Rotary, alternar Slow e Fast segurando um acorde | A rotação acelera e desacelera aos poucos | | |
 | 19 | Segurar um pad por 1 minuto | Som contínuo, sem emenda audível | | |
 | 20 | Trocar o tipo de reverb com o pedal pressionado | A cauda anterior termina naturalmente | | |
+| 21 | Gospel Lead e Rock Lead: frases ligadas e soltas | Notas ligadas deslizam; o vibrato entra depois; soltar volta à nota anterior presa | | |
+| 22 | Pluck Arp com HOLD, mudando o BPM | Segue no tempo, sem tropeço | | |
+| 23 | Pad contínuo em D, trocar para G e trocar de preset | Passagem suave, sem buraco; o pad não para na troca de preset | | |
 
 Anote valores e problemas em cada célula. Se o item 10 passar de 20 ms no Windows, informe o modelo da
 placa de som ou interface: o próximo passo é testar com uma interface de áudio USB.

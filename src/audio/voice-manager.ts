@@ -46,11 +46,15 @@ export class VoiceManager {
     return { voice, stolen, released: released.filter((v) => v !== voice) };
   }
 
-  noteOff(key: string): number[] {
+  /** voz ainda viva desta chave (presa ou no pedal), ou -1 */
+  find(key: string): number { for (let i = 0; i < this.maxVoices; i++) if (this.key[i] === key && (this.st[i] === 'held' || this.st[i] === 'sustained')) return i; return -1; }
+  hold(v: number): void { this.st[v] = 'held'; }
+
+  noteOff(key: string, force = false): number[] {
     const out: number[] = [];
     for (let i = 0; i < this.maxVoices; i++) {
       if (this.key[i] !== key || this.st[i] !== 'held') continue;
-      if (this.sustain) this.st[i] = 'sustained';
+      if (this.sustain && !force) this.st[i] = 'sustained';
       else { this.st[i] = 'release'; out.push(i); }
     }
     return out;

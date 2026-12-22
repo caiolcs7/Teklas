@@ -12,18 +12,32 @@ export type Layer = {
   velMax: number;
   zoneId: number | null;
   fx: LayerFx;
+  synth: SynthCfg;
+  /** a camada segue o arpejador */
+  arp: boolean;
 };
 
 export type VelocityCurve = 'soft' | 'normal' | 'hard' | 'fixed';
 
-export type ModType = 'off' | 'chorus' | 'phaser' | 'tremolo' | 'rotary';
-export type SpaceType = 'estudio' | 'sala' | 'teatro' | 'placa' | 'igreja' | 'catedral' | 'celeste';
-export type EchoBeat = '1/4' | '1/8.' | '1/8' | '1/4t' | '1/16';
-/** Efeitos da camada. bright/body: -1..1 (0 = neutro); o resto 0..1; attack em segundos (0..3) */
-export type LayerFx = { bright: number; body: number; drive: number; mod: ModType; depth: number; rate: number; reverb: number; echo: number; attack: number };
-/** Ambiente e eco comuns a todas as camadas; cada camada decide quanto manda para eles */
-export type Space = { type: SpaceType; decay: number; level: number };
-export type EchoCfg = { beat: EchoBeat; feedback: number; level: number };
+export type SpaceType = 'room' | 'studio' | 'hall' | 'plate' | 'church' | 'cathedral' | 'shimmer';
+export type Beat = '1/2' | '1/4' | '1/8.' | '1/4t' | '1/8' | '1/8t' | '1/16';
+/** Rack da camada. Valores 0..1, salvo EQ (dB, -12..12). Cada inserto liga e desliga sozinho. */
+export type LayerFx = {
+  eq: { low: number; mid: number; high: number };
+  drive: { on: boolean; drive: number; tone: number; mix: number };
+  comp: { on: boolean; amount: number };
+  chorus: { on: boolean; rate: number; depth: number; mix: number };
+  phaser: { on: boolean; rate: number; depth: number; feedback: number; mix: number };
+  tremolo: { on: boolean; rate: number; depth: number; spread: number };
+  rotary: { on: boolean; fast: boolean; mix: number };
+  delay: number; reverb: number; // envios
+};
+/** Ajustes do sintetizador sobre a receita: cutoff/reso -1..1; attack em s; o resto 0..1 */
+export type SynthCfg = { cutoff: number; reso: number; attack: number; release: number; glide: number; vibrato: number };
+export type ReverbCfg = { type: SpaceType; decay: number; predelay: number; damp: number; lowcut: number; mix: number };
+export type DelayCfg = { time: Beat; feedback: number; tone: number; mix: number };
+export type ArpMode = 'up' | 'down' | 'updown' | 'random' | 'order' | 'chord';
+export type ArpCfg = { on: boolean; mode: ArpMode; rate: Beat; octaves: number; gate: number; swing: number; hold: boolean };
 
 export type Preset = {
   schema: 1;
@@ -34,8 +48,9 @@ export type Preset = {
   globalTranspose: number;
   velocityCurve: VelocityCurve;
   masterVolume: number;
-  space: Space;
-  echo: EchoCfg;
+  reverb: ReverbCfg;
+  delay: DelayCfg;
+  arp: ArpCfg;
   bpm: number;
   comp: number;
 };

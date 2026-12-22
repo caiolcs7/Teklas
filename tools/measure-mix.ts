@@ -3,15 +3,17 @@ import { writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { route } from '../src/core/router';
 import { EngineCore, colorVel } from '../src/audio/engine-core';
+import { defaultFx } from '../src/core/preset';
 import { FACTORY } from '../src/core/factory';
 import { pickSample, staticSample, type SampleRef } from '../src/samples/manifest';
 import { load, fullRef, SR, db, power } from './lib';
+import { VA } from '../src/core/va-patches';
 import { INSTRUMENTS } from '../src/core/instruments';
 import type { Preset } from '../src/core/types';
 
 const man = new Map<string, SampleRef[]>(), cache = new Map<string, Map<string, SampleRef>>();
 /** decodifica só o que a passagem usa */
-function need(p: Preset, phys: number, vel: number): void { for (const t of route(p, phys, vel)) { const l = p.layers.find((x) => x.id === t.layerId)!, id = l.instrument; if (!man.has(id)) { man.set(id, load(id).sets.alta as unknown as SampleRef[]); cache.set(id, new Map()); } const e = pickSample(man.get(id)!, t.note, colorVel(t.velocity, l.fx.bright, INSTRUMENTS[id].color)), c = cache.get(id)!; if (!c.has(e.id)) c.set(e.id, fullRef(id, e as never)); } }
+function need(p: Preset, phys: number, vel: number): void { for (const t of route(p, phys, vel)) { const l = p.layers.find((x) => x.id === t.layerId)!, id = l.instrument; if (VA[id]) continue; if (!man.has(id)) { man.set(id, load(id).sets.alta as unknown as SampleRef[]); cache.set(id, new Map()); } const e = pickSample(man.get(id)!, t.note, colorVel(t.velocity, l.fx.eq.high / 12, INSTRUMENTS[id].color)), c = cache.get(id)!; if (!c.has(e.id)) c.set(e.id, fullRef(id, e as never)); } }
 type Ev = [number, number, number, number]; // tempo, status, nota, vel
 const chords = [[36, 43, 60, 64, 67, 72], [43, 50, 59, 62, 67, 74], [45, 52, 60, 64, 69, 76], [41, 48, 60, 65, 69, 77]];
 export function song(base: number, secs = 16): Ev[] {
@@ -43,7 +45,7 @@ const BANDS = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 function bands(L: Float32Array) { const n = 16384, o = BANDS.map(() => 0); for (let a = 0; a + n < L.length; a += n) { const P = power(L, a, n); BANDS.forEach((f, k) => { for (let i = Math.ceil((f / 1.414) * n / SR); i < Math.min(P.length, (f * 1.414) * n / SR); i++) o[k] += P[i]; }); } const m = 10 * Math.log10(o[5]); return o.map((x) => (10 * Math.log10(x + 1e-9) - m).toFixed(1)).join(' '); }
 
 const arg = process.argv.slice(2), solo = arg[0] === 'solo', keys = arg[0] === 'teclas';
-const list: Preset[] = solo || keys ? Object.keys(INSTRUMENTS).filter((i) => arg.length < 2 || arg.includes(i)).map((i) => ({ ...FACTORY[0], id: `i-${i}`, name: i, comp: solo ? 0.5 : 0, layers: [{ ...FACTORY[0].layers[0], instrument: i, fx: { ...FACTORY[0].layers[0].fx, bright: 0 } }] })) : FACTORY.filter((x) => !arg.length || arg.includes(x.id));
+const list: Preset[] = solo || keys ? Object.keys(INSTRUMENTS).filter((i) => arg.length < 2 || arg.includes(i)).map((i) => ({ ...FACTORY[0], id: `i-${i}`, name: i, comp: solo ? 0.5 : 0, layers: [{ ...FACTORY[0].layers[0], instrument: i, fx: defaultFx() }] })) : FACTORY.filter((x) => !arg.length || arg.includes(x.id));
 for (const p of list) {
   if (keys) { const out: number[] = []; for (let n = 40; n <= 88; n++) { const { L, R } = render(p, [[0, 0x90, n, 85]], 1, true); let q = 0; for (let i = 0; i < L.length; i++) q += L[i] ** 2 + R[i] ** 2; out.push(db(Math.sqrt(q / L.length / 2))); } const st = out.slice(1).map((x, i) => Math.abs(x - out[i])); console.log(p.name.padEnd(20), 'maior salto entre teclas', Math.max(...st).toFixed(1), 'dB em', 41 + st.indexOf(Math.max(...st))); cache.clear(); man.clear(); continue; }
   const { L, R, load: cpu, vmax } = render(p, song(80, 13), 14); const m = lufs(L, R, `mix-${p.id}`), M = L.map((x, i) => (x + R[i]) / 2), mm = lufs(M, M, `mono-${p.id}`);

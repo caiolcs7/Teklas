@@ -13,12 +13,13 @@ export function parseMidi(d: Uint8Array): MidiEvent | null {
 }
 
 /** Zona e faixa de velocity usam a nota e a velocity tocadas (antes de transposições e curva). */
-export function route(p: Preset, note: number, velocity: number): Target[] {
+export function route(p: Preset, note: number, velocity: number, arp?: boolean): Target[] {
   const vel = applyCurve(velocity, p.velocityCurve);
   const out: Target[] = [];
   for (const l of p.layers) {
+    if (arp !== undefined && l.arp !== arp) continue; // arpejador: só as camadas dele, ou só as outras
     if (!l.enabled || vel < l.velMin || vel > l.velMax) continue;
-    if (l.zoneId !== null) {
+    if (l.zoneId !== null && !arp) {
       const z = p.zones.find((z) => z.id === l.zoneId);
       if (z && (note < z.low || note > z.high)) continue;
     }

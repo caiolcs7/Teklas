@@ -1,70 +1,61 @@
-import type { SpaceType } from '../core/types';
+import type { ReverbCfg, SpaceType } from '../core/types';
 
 /**
- * Reverb estéreo: reflexões iniciais, difusores por canal e rede de 8 atrasos (matriz de Hadamard) com
- * abafamento, corte de graves e modulação por linha. Cada ambiente é um conjunto próprio de parâmetros.
+ * Reverb estéreo de 16 linhas (matriz de Hadamard): reflexões iniciais, 4 difusores por canal, abafamento
+ * e corte de graves por linha e metade das linhas moduladas. Densidade alta: cauda lisa, sem som metálico.
  */
-const LEN = [1123, 1381, 1669, 1913, 2239, 2473, 2797, 3163];
-const DIFF = [[131, 191, 317, 463], [149, 211, 293, 431]];
-const ER = [[0.0043, 0.0215, 0.0225, 0.0268, 0.0298, 0.0458], [0.0053, 0.0118, 0.0239, 0.0321, 0.0377, 0.0483]];
-const ERG = [0.84, 0.5, 0.49, 0.38, 0.35, 0.27];
-const TINY = 1e-18;
-
-type Room = { scale: number; pre: number; er: number; hi: number; lo: number; mod: number; t0: number; t1: number; diff: number; shim: number; gain: number };
-/** scale: tamanho; pre: pré-atraso (s); er: reflexões; hi/lo: cortes (Hz); t0–t1: faixa do decaimento (s) */
+const LEN = [1049, 1193, 1361, 1543, 1721, 1877, 2017, 2203, 2377, 2551, 2719, 2887, 3049, 3217, 3389, 3557];
+const DIFF = [[113, 173, 281, 419], [127, 191, 307, 397]];
+const ER = [[0.0043, 0.0115, 0.0193, 0.0268, 0.0341, 0.0458, 0.0561], [0.0053, 0.0098, 0.0179, 0.0239, 0.0377, 0.0483, 0.0597]];
+const ERG = [0.8, -0.62, 0.55, 0.46, -0.4, 0.33, 0.26];
+type Room = { scale: number; er: number; hi: number; mod: number; t0: number; t1: number; shim: number; gain: number };
+/** t0–t1: faixa do DECAY em segundos; hi: brilho natural (Hz) com DAMP no meio */
 export const ROOMS: Record<SpaceType, Room> = {
-  estudio: { scale: 0.42, pre: 0.003, er: 0.9, hi: 6500, lo: 180, mod: 2, t0: 0.25, t1: 1, diff: 0.6, shim: 0, gain: 1.15 },
-  sala: { scale: 0.7, pre: 0.01, er: 0.6, hi: 6000, lo: 160, mod: 4, t0: 0.6, t1: 2.2, diff: 0.65, shim: 0, gain: 1 },
-  teatro: { scale: 1, pre: 0.022, er: 0.35, hi: 5200, lo: 170, mod: 6, t0: 1.2, t1: 4, diff: 0.7, shim: 0, gain: 0.95 },
-  placa: { scale: 0.62, pre: 0.001, er: 0, hi: 10500, lo: 260, mod: 5, t0: 0.8, t1: 4, diff: 0.75, shim: 0, gain: 0.9 },
-  igreja: { scale: 1.25, pre: 0.032, er: 0.3, hi: 4300, lo: 190, mod: 7, t0: 1.8, t1: 6, diff: 0.7, shim: 0, gain: 0.95 },
-  catedral: { scale: 1.6, pre: 0.045, er: 0.15, hi: 3600, lo: 220, mod: 9, t0: 4, t1: 12, diff: 0.75, shim: 0, gain: 0.9 },
-  celeste: { scale: 1.4, pre: 0.03, er: 0, hi: 7500, lo: 300, mod: 9, t0: 3, t1: 11, diff: 0.75, shim: 0.55, gain: 0.85 },
+  room: { scale: 0.34, er: 1, hi: 8500, mod: 2, t0: 0.2, t1: 1.4, shim: 0, gain: 1.1 },
+  studio: { scale: 0.55, er: 0.7, hi: 9000, mod: 3, t0: 0.4, t1: 2.5, shim: 0, gain: 1 },
+  hall: { scale: 1, er: 0.4, hi: 7500, mod: 7, t0: 0.9, t1: 6, shim: 0, gain: 1 },
+  plate: { scale: 0.6, er: 0, hi: 14000, mod: 5, t0: 0.6, t1: 5, shim: 0, gain: 0.95 },
+  church: { scale: 1.2, er: 0.35, hi: 6000, mod: 8, t0: 1.5, t1: 8, shim: 0, gain: 1 },
+  cathedral: { scale: 1.5, er: 0.15, hi: 5200, mod: 11, t0: 3, t1: 16, shim: 0, gain: 0.95 },
+  shimmer: { scale: 1.35, er: 0, hi: 10000, mod: 11, t0: 2.5, t1: 14, shim: 0.5, gain: 0.9 },
 };
+const TINY = 1e-18, L = 16;
 
 export class Reverb {
   outL = 0; outR = 0;
-  private d: Float32Array[]; private n = new Int32Array(8); private w = 0; private mask: number;
-  private g = new Float64Array(8); private gT = new Float64Array(8); private lp = new Float64Array(8); private hp = new Float64Array(8); private x = new Float64Array(8);
-  private a: Float32Array[]; private an: number[]; private pl: Float32Array; private pr: Float32Array; private e: Int32Array[]; private preN = 0;
-  private ph = 0; private m = new Float64Array(4); private kh = 0; private kl = 0; private r: Room;
-  private sh: Float32Array; private sp = 0; private shLp = 0;
-
+  private d: Float32Array[]; private n = new Int32Array(L); private w = 0; private mask: number; private g = new Float64Array(L); private gT = new Float64Array(L); private lp = new Float64Array(L); private hp = new Float64Array(L); private x = new Float64Array(L); private m = new Float64Array(L);
+  private a: Float32Array[]; private an: number[]; private pl: Float32Array; private pr: Float32Array; private pm: number; private e: Int32Array[]; private pre = 0; private preO = 0; private preT = 0; private xf = 1; private ph = 0; private kh = 0.5; private khT = 0.5; private kl = 0.02; private klT = 0.02;
+  private sh: Float32Array; private sp = 0; private s1 = 0; private s2 = 0; private r: Room;
   constructor(private sr: number, readonly type: SpaceType) {
-    const k = sr / 48000, size = k > 1.3 ? 16384 : 8192, r = (this.r = ROOMS[type]); this.mask = size - 1;
-    LEN.forEach((v, i) => (this.n[i] = Math.round(v * k * r.scale)));
-    this.an = DIFF.flat().map((v) => Math.round(v * k)); this.d = LEN.map(() => new Float32Array(size)); this.a = this.an.map(() => new Float32Array(size));
-    this.pl = new Float32Array(size); this.pr = new Float32Array(size); this.sh = new Float32Array(size);
-    this.preN = Math.round(r.pre * sr); this.e = ER.map((c) => Int32Array.from(c, (t) => Math.round(t * sr * Math.min(1.3, r.scale + 0.25))));
-    this.kh = 1 - Math.exp((-2 * Math.PI * r.hi) / sr); this.kl = 1 - Math.exp((-2 * Math.PI * r.lo) / sr); this.set(0.5); this.g.set(this.gT);
+    const k = sr / 48000, size = k > 1.3 ? 16384 : 8192, r = (this.r = ROOMS[type]); this.mask = size - 1; LEN.forEach((v, i) => (this.n[i] = Math.round(v * k * r.scale)));
+    this.an = DIFF.flat().map((v) => Math.round(v * k)); this.d = LEN.map(() => new Float32Array(size)); this.a = this.an.map(() => new Float32Array(1024 * (k > 1.3 ? 4 : 1))); this.pl = new Float32Array(size * 4); this.pr = new Float32Array(size * 4); this.pm = size * 4 - 1; this.sh = new Float32Array(size);
+    this.e = ER.map((c) => Int32Array.from(c, (t) => Math.round(t * sr * Math.min(1.4, r.scale + 0.2))));
+    this.set({ type, decay: 0.5, predelay: 0.1, damp: 0.5, lowcut: 0.3, mix: 1 }); this.g.set(this.gT); this.kh = this.khT; this.kl = this.klT; this.pre = this.preO = this.preT;
   }
-  /** decaimento 0..1 dentro da faixa do ambiente */
-  set(decay: number): void { const { t0, t1 } = this.r, t60 = t0 * (t1 / t0) ** decay; for (let i = 0; i < 8; i++) this.gT[i] = 10 ** ((-3 * this.n[i]) / (t60 * this.sr)) / Math.SQRT2 / 2; }
-
+  /** DECAY em segundos para o valor do botão */
+  static seconds(type: SpaceType, decay: number): number { const { t0, t1 } = ROOMS[type]; return t0 * (t1 / t0) ** decay; }
+  set(c: ReverbCfg): void {
+    const t60 = Reverb.seconds(this.type, c.decay), hz = (f: number) => 1 - Math.exp((-2 * Math.PI * f) / this.sr); for (let i = 0; i < L; i++) this.gT[i] = 10 ** ((-3 * this.n[i]) / (t60 * this.sr)) / 4;
+    this.khT = hz(Math.min(18000, this.r.hi * 6 ** (0.5 - c.damp))); this.klT = hz(40 * 16 ** c.lowcut); this.preT = Math.round((0.001 + 0.2 * c.predelay) * this.sr);
+  }
   tick(l: number, r: number): void {
-    const { mask: m, w, d, n, x, lp, hp, g, a, an, kh, kl } = this, c = this.r;
-    if ((w & 31) === 0) { this.ph += (2 * Math.PI * 32) / this.sr; for (let i = 0; i < 4; i++) this.m[i] = c.mod * (1 + Math.sin(this.ph * (0.37 + i * 0.21) + i * 1.7)) + 1; for (let i = 0; i < 8; i++) g[i] += (this.gT[i] - g[i]) * 0.01; }
-    this.pl[w] = l + TINY; this.pr[w] = r + TINY;
-    let eL = 0, eR = 0; const p0 = w - this.preN;
-    if (c.er) { const q = this.e[0], z = this.e[1]; for (let i = 0; i < 6; i++) { eL += ERG[i] * this.pl[(p0 - q[i]) & m]; eR += ERG[i] * this.pr[(p0 - z[i]) & m]; } }
-    let sl = this.pl[p0 & m], sr = this.pr[p0 & m];
-    if (c.shim) { // oitava acima realimentada: duas cabeças de leitura em velocidade dupla, com crossfade
-      const W = 4096, p = this.sp, q = (p + W / 2) % W, u = 0.5 - 0.5 * Math.cos((2 * Math.PI * p) / W);
-      const v = this.sh[(w - (W - p) - 2) & m] * u + this.sh[(w - (W - q) - 2) & m] * (1 - u); this.sp = (p + 1) % W; this.shLp += (v - this.shLp) * 0.45; sl += this.shLp * c.shim; sr += this.shLp * c.shim;
+    const { mask: M, w, d, n, x, lp, hp, g, a, an, m, pm } = this, c = this.r;
+    if ((w & 31) === 0) { this.ph += (2 * Math.PI * 32) / this.sr; for (let i = 0; i < L; i += 2) m[i] = c.mod * (1 + Math.sin(this.ph * (0.31 + i * 0.057) + i * 1.3)) + 1; for (let i = 0; i < L; i++) g[i] += (this.gT[i] - g[i]) * 0.01; this.kh += (this.khT - this.kh) * 0.01; this.kl += (this.klT - this.kl) * 0.01; if (this.xf >= 1 && this.pre !== this.preT) { this.preO = this.pre; this.pre = this.preT; this.xf = 0; } }
+    this.pl[w & pm] = l + TINY; this.pr[w & pm] = r + TINY; const p0 = w - this.pre; let sl = this.pl[p0 & pm], sr = this.pr[p0 & pm];
+    if (this.xf < 1) { this.xf = Math.min(1, this.xf + 0.0005); const q = w - this.preO; sl = sl * this.xf + this.pl[q & pm] * (1 - this.xf); sr = sr * this.xf + this.pr[q & pm] * (1 - this.xf); }
+    let eL = 0, eR = 0; if (c.er) { const q = this.e[0], z = this.e[1]; for (let i = 0; i < 7; i++) { eL += ERG[i] * this.pl[(p0 - q[i]) & pm]; eR += ERG[i] * this.pr[(p0 - z[i]) & pm]; } }
+    if (c.shim) { const W = 4800, p = this.sp, q = (p + W / 2) % W, u = 0.5 - 0.5 * Math.cos((2 * Math.PI * p) / W), v = this.sh[(w - (W - p) - 2) & M] * u + this.sh[(w - (W - q) - 2) & M] * (1 - u); this.sp = (p + 1) % W; this.s1 += (v - this.s1) * 0.5; this.s2 += (this.s1 - this.s2) * 0.03; const o = (this.s1 - this.s2) * c.shim; sl += o; sr += o; }
+    for (let i = 0; i < 4; i++) { const b = a[i], q = b.length - 1, z = b[(w - an[i]) & q], v = sl - z * 0.68; b[w & q] = v; sl = z + v * 0.68; }
+    for (let i = 4; i < 8; i++) { const b = a[i], q = b.length - 1, z = b[(w - an[i]) & q], v = sr - z * 0.68; b[w & q] = v; sr = z + v * 0.68; }
+    let oL = 0, oR = 0; const kh = this.kh, kl = this.kl;
+    for (let i = 0; i < L; i++) {
+      const b = d[i]; let y: number; if (i & 1) y = b[(w - n[i]) & M]; else { const t = n[i] + m[i], k = t | 0, f = t - k; y = b[(w - k) & M] * (1 - f) + b[(w - k - 1) & M] * f; }
+      lp[i] += (y - lp[i]) * kh; hp[i] += (lp[i] - hp[i]) * kl; const o = lp[i] - hp[i]; x[i] = o * g[i]; const tap = b[(w - ((n[i] * 0.37) | 0)) & M];
+      if (i & 1) { oR += i & 2 ? -o : o; oL += i & 4 ? -tap : tap; } else { oL += i & 2 ? -o : o; oR += i & 4 ? tap : -tap; }
     }
-    for (let i = 0; i < 4; i++) { const b = a[i], z = b[(w - an[i]) & m], v = sl - z * c.diff; b[w] = v; sl = z + v * c.diff; }
-    for (let i = 4; i < 8; i++) { const b = a[i], z = b[(w - an[i]) & m], v = sr - z * c.diff; b[w] = v; sr = z + v * c.diff; }
-    let oL = 0, oR = 0;
-    for (let i = 0; i < 8; i++) {
-      const b = d[i]; let y: number;
-      if (i & 1) { const t = n[i] + this.m[i >> 1], k = t | 0, f = t - k; y = b[(w - k) & m] * (1 - f) + b[(w - k - 1) & m] * f; } else y = b[(w - n[i]) & m];
-      lp[i] += (y - lp[i]) * kh; hp[i] += (lp[i] - hp[i]) * kl; const o = lp[i] - hp[i]; x[i] = o * g[i] * 2;
-      const tap = b[(w - ((n[i] * 0.41) | 0)) & m]; // segunda tomada em cada linha: cauda mais densa
-      if (i & 1) { oR += i & 2 ? -o : o; oL += i & 4 ? -tap * 0.5 : tap * 0.5; } else { oL += i & 2 ? -o : o; oR += i & 4 ? tap * 0.5 : -tap * 0.5; }
-    }
-    for (let s = 1; s < 8; s <<= 1) for (let i = 0; i < 8; i++) if (!(i & s)) { const p = x[i], q = x[i + s]; x[i] = p + q; x[i + s] = p - q; }
-    for (let i = 0; i < 8; i++) d[i][w] = x[i] * 0.5 + (i & 1 ? sr : sl) * (i & 2 ? -0.35 : 0.35);
-    if (c.shim) this.sh[w] = (oL + oR) * 0.3;
-    this.outL = (oL * 0.62 + eL * c.er * 0.6) * c.gain; this.outR = (oR * 0.62 + eR * c.er * 0.6) * c.gain; this.w = (w + 1) & m;
+    for (let s = 1; s < L; s <<= 1) for (let i = 0; i < L; i++) if (!(i & s)) { const p = x[i], q = x[i + s]; x[i] = p + q; x[i + s] = p - q; }
+    for (let i = 0; i < L; i++) d[i][w & M] = x[i] + (i & 1 ? sr : sl) * (i & 2 ? -0.25 : 0.25);
+    if (c.shim) this.sh[w & M] = (oL + oR) * 0.2;
+    this.outL = (oL * 0.42 + eL * c.er * 0.5) * c.gain; this.outR = (oR * 0.42 + eR * c.er * 0.5) * c.gain; this.w = w + 1;
   }
 }

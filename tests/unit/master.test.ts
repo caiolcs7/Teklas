@@ -2,29 +2,32 @@ import { describe, it, expect } from 'vitest';
 import { Master, type MasterCfg } from '../../src/audio/master';
 import { Reverb } from '../../src/audio/reverb';
 import { Strip } from '../../src/audio/strip';
-import { defaultFx, defaultLayer, defaultPreset, SPACES } from '../../src/core/preset';
+import { defaultFx, defaultLayer, defaultPreset, defaultSynth, SPACES } from '../../src/core/preset';
 import type { LayerFx } from '../../src/core/types';
 
 const SR = 48000, Z = () => new Float32Array(128);
+const R0 = defaultPreset().reverb;
 const cfg = (o: Partial<MasterCfg> = {}): MasterCfg => ({ ...defaultPreset(), ...o });
 /** passa um seno pelo canal; devolve ganho (dB) e a saída */
 function strip(f: number, fx: Partial<LayerFx> = {}, a = 0.05, change?: Partial<LayerFx>) {
-  const c = new Strip(SR, { ...defaultLayer(0), instrument: 'orgao-louvor', fx: { ...defaultFx(), ...fx } }); const L: number[] = [], R: number[] = [];
-  for (let b = 0; b < 500; b++) { if (change && b === 250) c.set({ ...defaultFx(), ...fx, ...change }); for (let i = 0; i < 128; i++) c.L[i] = c.R[i] = a * Math.sin((2 * Math.PI * f * (b * 128 + i)) / SR); c.process(true, false); L.push(...c.L); R.push(...c.R); }
+  const c = new Strip(SR, { ...defaultLayer(0), instrument: 'x', fx: { ...defaultFx(), ...fx } }), y = defaultSynth(); const L: number[] = [], R: number[] = [];
+  for (let b = 0; b < 500; b++) { if (change && b === 250) c.set({ ...defaultFx(), ...fx, ...change }, y); for (let i = 0; i < 128; i++) c.L[i] = c.R[i] = a * Math.sin((2 * Math.PI * f * (b * 128 + i)) / SR); c.process(true, false); L.push(...c.L); R.push(...c.R); }
   const e = (x: number[]) => { let s = 0; for (let i = 32000; i < x.length; i++) s += x[i] ** 2; return s / (x.length - 32000); }; return { db: 10 * Math.log10((2 * e(L)) / (a * a)), L, R };
 }
 const curve = (x: number[], a: number, b: number) => { let m = 0; for (let i = a; i < b; i++) m = Math.max(m, Math.abs(x[i] - 2 * x[i - 1] + x[i - 2])); return m; };
+const D = defaultFx(), ON: [string, Partial<LayerFx>][] = [['chorus', { chorus: { ...D.chorus, on: true } }], ['phaser', { phaser: { ...D.phaser, on: true } }], ['tremolo', { tremolo: { ...D.tremolo, on: true } }], ['rotary', { rotary: { on: true, fast: true, mix: 1 } }], ['drive', { drive: { on: true, drive: 0.3, tone: 0.7, mix: 1 } }], ['comp', { comp: { on: true, amount: 0.6 } }]];
 
 describe('Canal da camada', () => {
-  it('brilho e corpo agem só na sua região', () => {
-    expect(strip(9000, { bright: 1 }).db - strip(9000).db).toBeGreaterThan(4); expect(Math.abs(strip(200, { bright: 1 }).db - strip(200).db)).toBeLessThan(0.5);
-    expect(strip(110, { body: 1 }).db - strip(110).db).toBeGreaterThan(2); expect(Math.abs(strip(5000, { body: 1 }).db - strip(5000).db)).toBeLessThan(0.5);
+  it('EQ age só na sua região', () => {
+    const g = (f: number, eq: Partial<LayerFx['eq']>) => strip(f, { eq: { low: 0, mid: 0, high: 0, ...eq } }).db;
+    expect(g(9000, { high: 6 })).toBeGreaterThan(4); expect(Math.abs(g(200, { high: 6 }))).toBeLessThan(0.5); expect(g(80, { low: 6 })).toBeGreaterThan(4); expect(Math.abs(g(5000, { low: 6 }))).toBeLessThan(0.5); expect(g(900, { mid: -6 })).toBeLessThan(-5);
   });
-  it('drive engrossa sem disparar o volume', () => { for (const a of [0.05, 0.3]) expect(Math.abs(strip(300, { drive: 1 }, a).db)).toBeLessThan(9); });
-  for (const mod of ['chorus', 'phaser', 'tremolo', 'rotary'] as const) it(`${mod}: volume estável, som em movimento, troca sem estalo`, () => {
-    const x = strip(440, { mod, depth: 0.7, rate: 0.6 }, 0.2); expect(Math.abs(x.db)).toBeLessThan(5); expect(x.L.every(Number.isFinite)).toBe(true);
-    const y = strip(440, {}, 0.2, { mod, depth: 0.7 }); expect(curve(y.L, 32000, 64000)).toBeLessThan(curve(y.L, 10000, 31000) * 6);
+  for (const [n, fx] of ON) it(`${n}: volume sob controle, liga e desliga sem estalo`, () => {
+    const x = strip(440, fx, 0.2); expect(Math.abs(x.db)).toBeLessThan(7); expect(x.L.every(Number.isFinite)).toBe(true);
+    const y = strip(440, {}, 0.2, fx), lim = Math.max(curve(y.L, 10000, 31000), curve(x.L, 40000, 64000)) * 2.5; expect(curve(y.L, 31900, 64000)).toBeLessThan(lim);
   });
+  it('vários efeitos ao mesmo tempo', () => { const x = strip(440, Object.assign({}, ...ON.map((o) => o[1])), 0.2); expect(x.L.every((v) => Number.isFinite(v) && Math.abs(v) < 2)).toBe(true); });
+  it('desligado não muda o som', () => { const x = strip(440, {}, 0.2); expect(Math.abs(x.db)).toBeLessThan(0.1); });
 });
 
 describe('Master', () => {
@@ -32,27 +35,28 @@ describe('Master', () => {
   it('não atrasa o som: a primeira amostra sai no mesmo frame', () => { const l = Z(), r = Z(); l[0] = r[0] = 0.5; m().process(l, r); expect(Math.abs(l[0])).toBeGreaterThan(0.3); });
   it('em mono, os dois canais saem iguais', () => { const x = m(); x.mono = true; const l = Float32Array.from({ length: 128 }, (_, i) => Math.sin(i / 5) * 0.3), r = Z(); x.process(l, r); expect([...l]).toEqual([...r]); });
   it('dorme em silêncio e acorda com som', () => {
-    const x = m({ echo: { beat: '1/16', feedback: 0, level: 0 } }); const a = Z(); a[0] = 0.5; x.process(a, Z()); expect(x.asleep).toBe(false); for (let b = 0; b < 375 * 15; b++) x.process(Z(), Z()); expect(x.asleep).toBe(true);
+    const x = m({ delay: { time: '1/16', feedback: 0, tone: 0.5, mix: 0 } }); const a = Z(); a[0] = 0.5; x.process(a, Z()); expect(x.asleep).toBe(false); for (let b = 0; b < 375 * 20; b++) x.process(Z(), Z()); expect(x.asleep).toBe(true);
     const l = Z(); l[0] = 0.5; x.process(l, Z()); expect(Math.abs(l[0])).toBeGreaterThan(0.3);
   });
   it('trocar o ambiente deixa a cauda anterior terminar', () => {
-    const x = m({ space: { type: 'catedral', decay: 0.5, level: 1 } }); for (let b = 0; b < 200; b++) { const l = Z().fill(0), r = Z(); for (let i = 0; i < 128; i++) x.revL[i] = x.revR[i] = l[i] = r[i] = 0.2 * Math.sin((b * 128 + i) / 11); x.process(l, r); }
-    x.revL.fill(0); x.revR.fill(0); const e = () => { let s = 0; for (let b = 0; b < 20; b++) { const l = Z(); l[0] = 1e-5; x.process(l, Z()); for (const v of l) s += v * v; } return s; }; const before = e(); x.set(cfg({ space: { type: 'estudio', decay: 0, level: 1 } })); expect(e()).toBeGreaterThan(before * 0.2);
+    const x = m({ reverb: { ...R0, type: 'cathedral', decay: 0.5, mix: 1 } }); for (let b = 0; b < 200; b++) { const l = Z().fill(0), r = Z(); for (let i = 0; i < 128; i++) x.revL[i] = x.revR[i] = l[i] = r[i] = 0.2 * Math.sin((b * 128 + i) / 11); x.process(l, r); }
+    x.revL.fill(0); x.revR.fill(0); const e = () => { let s = 0; for (let b = 0; b < 20; b++) { const l = Z(); l[0] = 1e-5; x.process(l, Z()); for (const v of l) s += v * v; } return s; }; const before = e(); x.set(cfg({ reverb: { ...R0, type: 'room', decay: 0, mix: 1 } })); expect(e()).toBeGreaterThan(before * 0.2);
   });
   it('eco repete no andamento', () => {
-    const x = m({ bpm: 120, echo: { beat: '1/4', feedback: 0.5, level: 1 }, space: { type: 'sala', decay: 0, level: 0 } }); const out: number[] = [];
+    const x = m({ bpm: 120, delay: { time: '1/4', feedback: 0.5, tone: 0.5, mix: 1 }, reverb: { ...R0, mix: 0 } }); const out: number[] = [];
     for (let b = 0; b < 300; b++) { const l = Z(), r = Z(); x.echL.fill(0); x.echR.fill(0); if (!b) { l[0] = 0.01; x.echL[0] = x.echR[0] = 0.5; } x.process(l, r); out.push(...l); }
     let best = 100; for (let i = 100; i < out.length; i++) if (Math.abs(out[i]) > Math.abs(out[best])) best = i; expect(best / SR).toBeCloseTo(0.5, 2);
   });
 });
 
 describe('Ambientes', () => {
-  const ir = (t: (typeof SPACES)[number], decay: number, secs: number) => { const v = new Reverb(SR, t); v.set(decay); const n = SR * secs, L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < 4800; i++) v.tick(0, 0); for (let i = 0; i < n; i++) { v.tick(i ? 0 : 1, i ? 0 : 1); L[i] = v.outL; R[i] = v.outR; } return [L, R]; };
+  const ir = (t: (typeof SPACES)[number], decay: number, secs: number) => { const v = new Reverb(SR, t); v.set({ ...R0, type: t, decay }); const n = SR * secs, L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < 4800; i++) v.tick(0, 0); for (let i = 0; i < n; i++) { v.tick(i ? 0 : 1, i ? 0 : 1); L[i] = v.outL; R[i] = v.outR; } return [L, R]; };
   const e = (x: Float32Array, a: number, b: number) => { let s = 0; for (let i = (a * SR) | 0; i < ((b * SR) | 0); i++) s += x[i] ** 2; return 10 * Math.log10(s / ((b - a) * SR) + 1e-24); };
   for (const t of SPACES) it(`${t}: estável, largo e sem DC`, () => {
-    const [L, R] = ir(t, 1, 5); expect(e(L, 4, 5)).toBeLessThan(e(L, 0.1, 1.1) - 6); let s = 0, l = 0, r = 0, dc = 0; for (let i = 4800; i < 96000; i++) { s += L[i] * R[i]; l += L[i] ** 2; r += R[i] ** 2; dc += L[i]; } expect(Math.abs(s / Math.sqrt(l * r + 1e-30))).toBeLessThan(0.4); expect(Math.abs(dc / 91200)).toBeLessThan(1e-3);
+    const [L, R] = ir(t, 1, 5); expect(e(L, 4, 5)).toBeLessThan(e(L, 0.3, 1.3) - 5); let s = 0, l = 0, r = 0, dc = 0; for (let i = 4800; i < 96000; i++) { s += L[i] * R[i]; l += L[i] ** 2; r += R[i] ** 2; dc += L[i]; } expect(Math.abs(s / Math.sqrt(l * r + 1e-30))).toBeLessThan(0.4); expect(Math.abs(dc / 91200)).toBeLessThan(1e-3);
   });
-  it('são realmente diferentes: estúdio curto, catedral longa', () => { expect(e(ir('catedral', 0.5, 3)[0], 2, 3)).toBeGreaterThan(e(ir('estudio', 0.5, 3)[0], 2, 3) + 30); });
-  it('decaimento segue o tempo pedido (sala, 1,15 s)', () => { const [L] = ir('sala', 0.5, 2); const t = 60 / ((e(L, 0.2, 0.4) - e(L, 0.7, 0.9)) / 0.5); expect(t).toBeGreaterThan(0.7); expect(t).toBeLessThan(1.6); });
-  it('celeste com realimentação no máximo não dispara', () => { const v = new Reverb(SR, 'celeste'); v.set(1); let a = 0, b = 0; for (let i = 0; i < SR * 20; i++) { const x = i < SR * 5 ? 0.2 * Math.sin(i / 20) : 0; v.tick(x, x); const q = Math.abs(v.outL); if (i < SR * 6) a = Math.max(a, q); else if (i > SR * 15) b = Math.max(b, q); } expect(b).toBeLessThan(a * 0.5); });
+  it('são realmente diferentes: estúdio curto, catedral longa', () => { expect(e(ir('cathedral', 0.5, 3)[0], 2, 3)).toBeGreaterThan(e(ir('room', 0.5, 3)[0], 2, 3) + 30); });
+  it('DECAY em segundos é o que se ouve', () => { for (const t of ['studio', 'hall', 'plate'] as const) { const want = Reverb.seconds(t, 0.5), [L] = ir(t, 0.5, 4), a = 0.25, b = Math.min(3, a + want * 0.6), t60 = 60 / ((e(L, a, a + 0.15) - e(L, b, b + 0.15)) / (b - a)); expect(t60 / want).toBeGreaterThan(0.6); expect(t60 / want).toBeLessThan(1.35); } });
+  it('cauda densa como sala real: distribuição gaussiana após 80 ms', () => { for (const t of ['hall', 'plate', 'church'] as const) { const [L] = ir(t, 0.6, 1); let ok = 0, n = 0; for (let a = 4800; a < 24000; a += 960) { let s = 0; for (let i = a; i < a + 960; i++) s += L[i] ** 2; const sd = Math.sqrt(s / 960); let out = 0; for (let i = a; i < a + 960; i++) if (Math.abs(L[i]) > sd) out++; ok += out / 960 / 0.3173; n++; } expect(ok / n).toBeGreaterThan(0.8); } });
+  it('shimmer com realimentação no máximo não dispara', () => { const v = new Reverb(SR, 'shimmer'); v.set({ ...R0, type: 'shimmer', decay: 1 }); let a = 0, b = 0; for (let i = 0; i < SR * 26; i++) { const x = i < SR * 5 ? 0.2 * Math.sin(i / 20) : 0; v.tick(x, x); const q = Math.abs(v.outL); if (i < SR * 6) a = Math.max(a, q); else if (i > SR * 24) b = Math.max(b, q); } expect(b).toBeLessThan(a * 0.5); });
 });

@@ -1,0 +1,55 @@
+// Pads tocáveis e pads contínuos (12 tons), feitos de gravações reais esticadas + camada analógica.
+// npx vite-node scripts/build-pads.ts <pasta com os clones> <pads|drones|join> [nome...]  (join: monta o manifest dos pads contínuos)
+import { mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { SR, type St, read, write, slice, bounds, level, loop, cents } from './audio';
+import { stretch } from './stretch';
+import { add, buf, ensemble, env, osc, reseed, stack, svf } from './synth';
+import { Reverb } from '../src/audio/reverb';
+import type { SpaceType } from '../src/core/types';
+
+const src = process.argv[2], kind = process.argv[3], only = process.argv.slice(4), cache = new Map<string, Promise<St>>();
+const get = (f: string) => { let p = cache.get(f); if (!p) { p = read(f).then((x) => { const [a, b] = bounds(x, -30); return slice(x, a, b); }); cache.set(f, p); } return p; };
+const near = (list: number[], m: number) => list.reduce((a, b) => (Math.abs(b - m) < Math.abs(a - m) ? b : a));
+const PIANO = Array.from({ length: 30 }, (_, i) => 21 + 3 * i), STR = Array.from({ length: 20 }, (_, i) => 36 + 3 * i);
+const FL = readdirSync(join(src, 'VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet')).map((f) => { const m = /_([A-G]#?)(\d)_rr1/.exec(f)!; return { f, m: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'].indexOf(m[1]) + 12 * (+m[2] + 2) }; }).filter((x) => x.m !== 42);
+/** uma nota esticada do instrumento, nivelada */
+async function voice(k: 'piano' | 'cordas' | 'flautas', m: number, secs: number, win = 32768): Promise<St> {
+  let file: string, r: number, a = 0.6, b = 4; if (k === 'piano') { r = near(PIANO, m); file = join(src, `BengtNilsson.HeadroomPiano/Samples/HEADROOM PIANO LEVEL4 DECCA ${r}.flac`); a = 0.25; b = 2.4; } else if (k === 'cordas') { r = near(STR, m); file = join(src, `../strings-mix/${r}.ogg`); a = 1; b = 6; } else { r = near(FL.map((x) => x.m), m); file = join(src, 'VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet', FL.find((x) => x.m === r)!.f); a = 1; b = 6; }
+  const x = await get(file), c = k === 'cordas' ? 0 : Math.max(-25, Math.min(25, cents(x, r, 1, 9600, 16384))), y = stretch(x, a, Math.min(b, x[0].length / SR - 0.6), secs, 2 ** ((m - r - c / 100) / 12), win), g = 10 ** ((-22 - level(y, SR, SR * 4)) / 20); for (const q of y) for (let i = 0; i < q.length; i++) q[i] *= g; return y;
+}
+/** reverb impresso no som (só a parte molhada é somada) */
+function wet(x: St, type: SpaceType, decay: number, amt: number): St { const v = new Reverb(SR, type); v.set({ type, decay, predelay: 0.1, damp: 0.35, lowcut: 0.5, mix: 1 }); const o: St = [x[0].slice(), x[1].slice()]; for (let i = 0; i < x[0].length; i++) { v.tick(x[0][i], x[1][i]); o[0][i] += v.outL * amt; o[1][i] += v.outR * amt; } return o; }
+const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+function warm(m: number, secs: number, cut: number): St { const o = buf(secs), f = hz(m); stack(o, 'saw', f, 7, 13, 1, 0.4); stack(o, 'saw', f / 2, 3, 7, 0.6, 0.18); svf(o, 'lp', (t) => cut * (1 + 0.35 * Math.sin(t * 0.9 + m)) * 2 ** ((m - 60) / 30), 0.7, 4); const y = ensemble(o, 1, 0.6), g = 10 ** ((-22 - level(y, SR, SR * 4)) / 20); for (const q of y) for (let i = 0; i < q.length; i++) q[i] *= g; return y; }
+function vowel(x: St): St { const o: St = [new Float32Array(x[0].length), new Float32Array(x[0].length)], c = () => [x[0].slice(), x[1].slice()] as St; for (const [f, q, g] of [[600, 2, 1], [1050, 3, 0.8], [2500, 4, 0.55], [3400, 4, 0.4]]) add(o, svf(c(), 'bp', (t) => f * (1 + 0.04 * Math.sin(t * 0.7)), q), g * 1.6); return add(o, x, 0.35); }
+const shelf = (x: St, f: number, g: number): St => { const h = svf([x[0].slice(), x[1].slice()], 'hp', () => f, 0.7); return add(x, h, g); };
+
+type Mk = (m: number, secs: number) => Promise<St>;
+const POLY: Record<string, Mk> = {
+  'pad-piano': async (m, s) => { const o = await voice('piano', m, s); add(o, await voice('piano', m + 12, s), 0.45); add(o, warm(m, s, 1100), 0.3); return shelf(wet(o, 'hall', 0.6, 0.6), 2500, 1.6); },
+  'pad-cordas': async (m, s) => { const o = await voice('cordas', m, s); add(o, await voice('cordas', m + 12, s), 0.35); add(o, warm(m, s, 900), 0.3); return shelf(wet(o, 'church', 0.4, 0.5), 2500, 1.1); },
+  'pad-shimmer': async (m, s) => { const o = await voice('cordas', m, s); add(o, await voice('piano', m + 12, s), 0.7); add(o, await voice('piano', m + 24, s), 0.35); add(o, warm(m, s, 1600), 0.35); return shelf(wet(svf(o, 'hp', () => 110, 0.7), 'shimmer', 0.55, 1.1), 3000, 1.5); },
+  'pad-vozes': async (m, s) => { const o = vowel(await voice('cordas', m, s)); add(o, await voice('flautas', m, s), 0.6); return shelf(wet(o, 'cathedral', 0.35, 0.8), 2500, 1.4); },
+};
+/** pads contínuos: fundamental, quinta e oitavas, sem terça (servem para maior e menor) */
+const stackOf = async (k: number, s: number, parts: [number, number, (m: number, s: number) => Promise<St>][]): Promise<St> => { const o = buf(s); for (const [iv, g, f] of parts) add(o, await f(36 + k + iv, s), g); return o; };
+const P: Mk = (m, s) => voice('piano', m, s, 65536), C: Mk = (m, s) => voice('cordas', m, s, 65536), F: Mk = (m, s) => voice('flautas', m, s, 65536), A = (cut: number): Mk => async (m, s) => warm(m, s, cut);
+const DRONES: Record<string, Mk> = {
+  warm: async (k, s) => shelf(wet(await stackOf(k, s, [[0, 0.7, A(700)], [12, 1, A(900)], [19, 0.55, A(900)], [24, 0.7, C], [31, 0.3, C], [36, 0.3, P]]), 'hall', 0.8, 0.7), 2500, 1.1),
+  shimmer: async (k, s) => shelf(wet(await stackOf(k, s, [[0, 0.45, A(700)], [12, 0.8, C], [19, 0.45, P], [24, 0.9, P], [31, 0.45, P], [36, 0.6, P], [48, 0.25, P]]), 'shimmer', 0.75, 1.2), 3000, 1.3),
+  strings: async (k, s) => shelf(wet(await stackOf(k, s, [[0, 0.8, C], [12, 1, C], [19, 0.6, C], [24, 0.8, C], [31, 0.35, C], [36, 0.35, C]]), 'cathedral', 0.4, 0.7), 2500, 1),
+  piano: async (k, s) => shelf(wet(await stackOf(k, s, [[0, 0.7, P], [12, 1, P], [19, 0.55, P], [24, 0.9, P], [31, 0.4, P], [36, 0.45, P]]), 'cathedral', 0.4, 0.7), 2500, 1.4),
+  air: async (k, s) => { const o = await stackOf(k, s, [[12, 0.9, F], [19, 0.5, F], [24, 0.9, F], [36, 0.4, F]]); return shelf(wet(add(vowel(o), await stackOf(k, s, [[0, 0.8, A(600)], [24, 0.4, C]]), 1), 'cathedral', 0.5, 0.9), 2500, 1.4); },
+};
+async function out(dir: string, name: string, id: string, root: number, x: St, a: number, b: number, xf: number, ref: number): Promise<object> {
+  const y = loop(x, Math.round(a * SR), Math.round(b * SR), Math.round(xf * SR)); if (y[0].some((v) => !Number.isFinite(v))) throw new Error(`som inválido: ${id}`); let pk = 0; for (const c of y) for (const v of c) pk = Math.max(pk, Math.abs(v)); for (const c of y) for (let i = 0; i < c.length; i++) c[i] *= 0.8 / pk; await write(join(dir, `${name}.ogg`), y, { kbps: 192 }); const n = y[0].length, g = +(10 ** ((ref - level(y, a * SR, Math.min(b * SR, a * SR + 6 * SR))) / 20)).toFixed(4);
+  return { id, root, velLow: 1, velHigh: 127, tune: 0, gl: g, gr: g, lag: 0, head: `${name}.ogg`, tail: null, headFrames: n, tailStart: n, totalFrames: n, loop: [a * SR, b * SR] };
+}
+const credit = 'Feito a partir de Headroom Piano (Bengt Nilsson, CC BY 4.0), VSCO 2 CE e VCSL (CC0), com processamento do Teklas.';
+if (kind === 'join') { const dir = 'public/samples/drone', parts = readdirSync(dir).filter((f) => f.startsWith('part-')), novo = parts.flatMap((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as { id: string }[]), ids = new Set(novo.map((e) => e.id)); let antes: { id: string }[] = []; try { antes = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')).sets.alta; } catch { /* primeira vez */ } const set = [...antes.filter((e) => !ids.has(e.id)), ...novo]; writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ version: 'drone-1', instrument: 'drone', credit, sets: { alta: set, leve: set }, release: [], pedal: [] })); for (const f of parts) rmSync(join(dir, f)); console.log('tons:', set.length); process.exit(0); }
+for (const id of only.length ? only : Object.keys(kind === 'pads' ? POLY : DRONES)) {
+  const t = Date.now(); if (kind === 'pads') { const dir = join('public/samples', id); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); const set: object[] = []; for (let r = 36; r <= 96; r += 4) { reseed(r); set.push(await out(dir, `${r}`, `${id}:${r}`, r, env(await POLY[id](r, 11), (q) => Math.min(1, 0.25 + q * 1.5)), 2.5, 10, 2.2, -20)); } writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ version: `${id}-1`, instrument: id, credit, sets: { alta: set, leve: set }, release: [], pedal: [] })); }
+  else { const dir = join('public/samples/drone'); mkdirSync(dir, { recursive: true }); const set: object[] = []; for (let k = 0; k < 12; k++) { reseed(k + 40); set.push(await out(dir, `${id}-${k}`, `drone:${id}:${k}`, 60, await DRONES[id](k, 25), 4, 24, 4, -20)); } writeFileSync(join(dir, `part-${id}.json`), JSON.stringify(set)); }
+  console.log(id, ((Date.now() - t) / 1000).toFixed(0), 's');
+}

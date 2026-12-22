@@ -1,5 +1,8 @@
 import type { SampleRef } from '../samples/manifest';
 import type { Bus } from './bus';
+import { Va } from './va';
+import type { VaPatch } from '../core/va-patches';
+import type { SynthCfg } from '../core/types';
 import { INT_SCALE } from '../samples/convert';
 
 const S = 1 / (32768 * INT_SCALE);
@@ -48,23 +51,36 @@ export class SamplerVoice {
   /** escurece a voz (0..1): dentro de uma camada gravada, o toque mais fraco soa mais macio, sem degrau */
   setSoft(x: number): void { this.mixLp = x; this.lpK = 1 - Math.exp((-2 * Math.PI * Math.min(9000, 700 + 440 * 2 ** ((this.note - 69) / 12) * 2.5)) / this.ctxRate); }
 
-  get active(): boolean { return this.s !== null; }
+  /** síntese em tempo real no lugar da gravação */
+  private va: Va | null = null; vaOn = false;
+  startVa(p: VaPatch, c: SynthCfg, note: number, vel: number, gain: number, ctxRate: number, from: number | null): void {
+    if (this.active) this.stop();
+    this.va ??= new Va(ctxRate); this.vaOn = true; this.note = note; this.ctxRate = ctxRate; this.level = gain; this.tailMiss = false; this.va.start(p, c, note, vel, gain, from);
+  }
+  retune(note: number, c: SynthCfg): void { this.note = note; this.va?.retune(note, c); }
+  get hz(): number | null { return this.vaOn ? this.va!.hz : null; }
+  /** some em linha reta em `sec` segundos (troca dos pads contínuos) */
+  fadeOut(sec: number): void { if (this.s) this.fadeStep = Math.max(1e-9, this.env) / (sec * this.ctxRate); }
+
+  get active(): boolean { return this.s !== null || this.vaOn; }
 
   /** Release até -80 dB em `timeSec`. */
   release(timeSec: number): void {
+    if (this.vaOn) { this.va!.release(); return; }
     if (!this.s || this.fadeStep) return;
     this.relCoef = Math.exp(Math.log(SILENCE) / Math.max(0.01, timeSec) / this.ctxRate);
   }
 
-  steal(): void { if (this.s) this.fadeStep = this.env / (0.005 * this.ctxRate); }
+  steal(): void { if (this.vaOn) this.va!.steal(); else if (this.s) this.fadeStep = this.env / (0.005 * this.ctxRate); }
 
   stop(): void {
     if (this.s) this.s.users = Math.max(0, (this.s.users ?? 1) - 1);
-    this.s = null; this.note = -1; this.bus = null; this.strip = null;
+    this.vaOn = false; this.s = null; this.note = -1; this.bus = null; this.strip = null;
   }
 
   /** Soma a voz em out[from..to). Devolve false quando terminou. */
   render(outL: Float32Array, outR: Float32Array, from = 0, to = outL.length): boolean {
+    if (this.vaOn) { const pk = this.va!.render(outL, outR, from, to); if (pk < 0) { this.stop(); return false; } this.level += (pk - this.level) * (pk > this.level ? 1 : 0.1); return true; }
     const s = this.s;
     if (!s) return false;
     const bus = this.bus!;

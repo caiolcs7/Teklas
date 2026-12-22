@@ -14,9 +14,9 @@ export async function read(file: string): Promise<St> {
   const n = b.length >> 3, L = new Float32Array(n), R = new Float32Array(n); for (let i = 0; i < n; i++) { L[i] = b.readFloatLE(i * 8); R[i] = b.readFloatLE(i * 8 + 4); } return [L, R];
 }
 /** grava Opus; rate permite sintetizar em 96 kHz e reduzir com filtro de qualidade */
-export async function write(file: string, s: St, o: { mono?: boolean; kbps?: number } = {}): Promise<void> {
+export async function write(file: string, s: St, o: { mono?: boolean; kbps?: number; wav?: boolean } = {}): Promise<void> {
   const n = s[0].length, x = Buffer.alloc(n * 8); for (let i = 0; i < n; i++) { x.writeFloatLE(s[0][i], i * 8); x.writeFloatLE(s[1][i], i * 8 + 4); }
-  await ff(['-y', '-f', 'f32le', '-ar', String(SR), '-ac', '2', '-i', '-', ...(o.mono ? ['-ac', '1'] : []), '-c:a', 'libopus', '-b:a', `${o.kbps ?? (o.mono ? 128 : 192)}k`, '-application', 'audio', file], x);
+  await ff(['-y', '-f', 'f32le', '-ar', String(SR), '-ac', '2', '-i', '-', ...(o.mono ? ['-ac', '1'] : []), ...(o.wav ? ['-c:a', 'pcm_s24le', file] : ['-c:a', 'libopus', '-b:a', `${o.kbps ?? (o.mono ? 128 : 192)}k`, '-application', 'audio', file])], x);
 }
 export async function pool<T>(items: T[], fn: (x: T) => Promise<void>, n = Math.max(2, cpus().length)): Promise<void> { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) await fn(items[i++]); })); }
 export const db = (x: number) => 20 * Math.log10(x + 1e-12);

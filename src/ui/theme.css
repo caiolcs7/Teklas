@@ -3,6 +3,7 @@
 /* Teklas: impressão chapada em vermelho sobre petróleo. Sem brilho, sem desfoque, sem degradê, cantos quase retos. */
 :root {
   --bg: #0f1b1c;     /* petróleo escuro */
+  --pan: #182728;     /* painel */
   --key: #213435;    /* controles */
   --line: #35494a;
   --ink: #edf1ec;

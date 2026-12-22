@@ -1,6 +1,6 @@
 export type Eq = { body: number; mud: number; pres: number; air: number };
 export type Instrument = {
-  name: string; group: 'Pianos' | 'Elétricos' | 'Órgãos' | 'Cordas' | 'Pads' | 'Synths';
+  name: string; group: 'Pianos' | 'E. Pianos' | 'Órgãos' | 'Strings' | 'Pads' | 'Leads' | 'Synths';
   /** abafador de piano: release por tecla e agudos livres; senão, release fixo em segundos */
   release: 'piano' | number;
   /** faixa de dinâmica em dB (0 = volume não depende da força) */
@@ -10,30 +10,39 @@ export type Instrument = {
   color: number;
 };
 const flat: Eq = { body: 0, mud: 0, pres: 0, air: 0 };
+const E = (body: number, mud: number, pres: number, air: number): Eq => ({ body, mud, pres, air });
 export const INSTRUMENTS: Record<string, Instrument> = {
-  salamander: { name: 'Piano de cauda C5', group: 'Pianos', release: 'piano', dyn: 24, eq: { body: 0, mud: -2.5, pres: 2.5, air: 8 }, gain: 1, resonance: true, color: 1 },
-  steinway: { name: 'Piano de cauda B', group: 'Pianos', release: 'piano', dyn: 24, eq: { body: 0, mud: -3, pres: 5, air: 11 }, gain: 1, resonance: true, color: 0.6 },
-  vertical: { name: 'Piano vertical', group: 'Pianos', release: 'piano', dyn: 22, eq: { body: 0, mud: -4, pres: 5, air: 11 }, gain: 1, resonance: true, color: 0.4 },
-  cp80: { name: 'Piano elétrico de cauda', group: 'Pianos', release: 0.35, dyn: 22, eq: { body: -3, mud: -5, pres: 3, air: 6 }, gain: 1, color: 0.6 },
-  rhodes: { name: 'Rhodes', group: 'Elétricos', release: 0.4, dyn: 22, eq: { body: -1, mud: -4, pres: 6, air: 9 }, gain: 1, color: 0.5 },
-  wurlitzer: { name: 'Wurlitzer', group: 'Elétricos', release: 0.25, dyn: 20, eq: { body: 0, mud: -2, pres: 5, air: 8 }, gain: 1, color: 0.5 },
-  dx: { name: 'DX piano', group: 'Elétricos', release: 0.45, dyn: 20, eq: { body: 1, mud: 0, pres: 0, air: -1 }, gain: 1, color: 0.6 },
-  'orgao-louvor': { name: 'Órgão louvor', group: 'Órgãos', release: 0.09, dyn: 0, eq: flat, gain: 0.46, color: 0 },
-  'orgao-gospel': { name: 'Órgão gospel', group: 'Órgãos', release: 0.08, dyn: 0, eq: flat, gain: 0.5, color: 0 },
-  'orgao-cheio': { name: 'Órgão cheio', group: 'Órgãos', release: 0.09, dyn: 0, eq: flat, gain: 0.44, color: 0 },
-  'orgao-tubos': { name: 'Órgão de tubos', group: 'Órgãos', release: 0.9, dyn: 0, eq: { body: 2, mud: 0, pres: 0, air: 1 }, gain: 0.42, color: 0 },
-  'orgao-flautas': { name: 'Órgão de flautas', group: 'Órgãos', release: 0.9, dyn: 0, eq: flat, gain: 0.5, color: 0 },
-  cordas: { name: 'Naipe de cordas', group: 'Cordas', release: 1.1, dyn: 14, eq: { body: 0, mud: -2, pres: 0, air: 1.5 }, gain: 0.62, color: 0 },
-  'cordas-analogicas': { name: 'Cordas analógicas', group: 'Cordas', release: 1.4, dyn: 10, eq: flat, gain: 0.55, color: 0 },
-  harpa: { name: 'Harpa', group: 'Cordas', release: 1.8, dyn: 22, eq: { body: 0, mud: -4, pres: 1, air: 4 }, gain: 1.2, color: 0 },
-  'pad-quente': { name: 'Pad quente', group: 'Pads', release: 2.6, dyn: 8, eq: flat, gain: 0.58, color: 0 },
-  'pad-ceu': { name: 'Pad céu', group: 'Pads', release: 3.2, dyn: 8, eq: flat, gain: 0.52, color: 0 },
-  'pad-coral': { name: 'Pad coral', group: 'Pads', release: 2.6, dyn: 8, eq: flat, gain: 0.56, color: 0 },
-  'pad-cristal': { name: 'Pad cristal', group: 'Pads', release: 3.2, dyn: 8, eq: flat, gain: 0.52, color: 0 },
-  'pad-profundo': { name: 'Pad profundo', group: 'Pads', release: 3, dyn: 6, eq: flat, gain: 0.58, color: 0 },
-  metais: { name: 'Metais synth', group: 'Synths', release: 0.3, dyn: 14, eq: flat, gain: 0.62, color: 0 },
-  solo: { name: 'Solo synth', group: 'Synths', release: 0.25, dyn: 10, eq: flat, gain: 0.58, color: 0 },
-  pluck: { name: 'Pluck', group: 'Synths', release: 0.8, dyn: 18, eq: flat, gain: 1, color: 0 },
-  sinos: { name: 'Sinos', group: 'Synths', release: 2.4, dyn: 20, eq: flat, gain: 0.85, color: 0 },
-  'baixo-synth': { name: 'Baixo synth', group: 'Synths', release: 0.12, dyn: 14, eq: flat, gain: 0.62, color: 0 },
+  headroom: { name: 'Headroom Grand', group: 'Pianos', release: 'piano', dyn: 23, eq: E(0, -2, 4.5, 9), gain: 1, resonance: true, color: 1 },
+  'headroom-sala': { name: 'Headroom ambiente', group: 'Pianos', release: 'piano', dyn: 22, eq: E(0, -3, 5, 10), gain: 1, resonance: true, color: 0.9 },
+  salamander: { name: 'Concert C5', group: 'Pianos', release: 'piano', dyn: 24, eq: E(0, -1.5, 3.5, 11), gain: 1, resonance: true, color: 1 },
+  steinway: { name: 'Concert B', group: 'Pianos', release: 'piano', dyn: 24, eq: E(1, -2, 6, 13), gain: 1, resonance: true, color: 0.6 },
+  vertical: { name: 'Upright', group: 'Pianos', release: 'piano', dyn: 22, eq: E(1, -2, 5, 11), gain: 1, resonance: true, color: 0.4 },
+  cp80: { name: 'CP-80', group: 'Pianos', release: 0.35, dyn: 22, eq: E(-1.5, -3, 4, 7), gain: 1, color: 0.6 },
+  rhodes: { name: 'Rhodes', group: 'E. Pianos', release: 0.4, dyn: 22, eq: E(1, -2, 9, 13), gain: 1, color: 0.8 },
+  wurlitzer: { name: 'Wurlitzer', group: 'E. Pianos', release: 0.25, dyn: 20, eq: E(1.5, -1, 7, 14), gain: 1, color: 0.8 },
+  dx: { name: 'DX Piano', group: 'E. Pianos', release: 0.45, dyn: 20, eq: E(1.5, 0, 0.5, 1), gain: 1, color: 0.6 },
+  'orgao-louvor': { name: 'B3 Louvor', group: 'Órgãos', release: 0.09, dyn: 0, eq: E(1, 0, 1, 2), gain: 0.46, color: 0 },
+  'orgao-gospel': { name: 'B3 Gospel', group: 'Órgãos', release: 0.08, dyn: 0, eq: E(0, 0, 3, 4), gain: 0.5, color: 0 },
+  'orgao-cheio': { name: 'B3 Full', group: 'Órgãos', release: 0.09, dyn: 0, eq: E(1, 0, 0, 2), gain: 0.44, color: 0 },
+  'orgao-tubos': { name: 'Pipe Organ', group: 'Órgãos', release: 0.9, dyn: 0, eq: E(3, 0, 0, 2), gain: 0.42, color: 0 },
+  'orgao-flautas': { name: 'Pipe Flutes', group: 'Órgãos', release: 0.9, dyn: 0, eq: E(0, -2, 5, 8), gain: 0.5, color: 0 },
+  cordas: { name: 'String Section', group: 'Strings', release: 1.1, dyn: 14, eq: E(1, -1, 1, 3), gain: 0.62, color: 0 },
+  'cordas-analogicas': { name: 'Analog Strings', group: 'Strings', release: 1.4, dyn: 10, eq: flat, gain: 0.22, color: 0 },
+  harpa: { name: 'Harp', group: 'Strings', release: 1.8, dyn: 22, eq: E(0, -3, 2, 5), gain: 1.2, color: 0 },
+  'pad-analogico': { name: 'Analog Pad', group: 'Pads', release: 2.6, dyn: 8, eq: flat, gain: 0.2, color: 0 },
+  'pad-pwm': { name: 'PWM Pad', group: 'Pads', release: 2.6, dyn: 8, eq: flat, gain: 0.22, color: 0 },
+  'pad-piano': { name: 'Frozen Piano', group: 'Pads', release: 3.4, dyn: 8, eq: flat, gain: 0.45, color: 0 },
+  'pad-cordas': { name: 'Frozen Strings', group: 'Pads', release: 3.4, dyn: 8, eq: flat, gain: 0.55, color: 0 },
+  'pad-shimmer': { name: 'Shimmer Pad', group: 'Pads', release: 3.8, dyn: 8, eq: flat, gain: 0.45, color: 0 },
+  'pad-vozes': { name: 'Air Voices', group: 'Pads', release: 3.4, dyn: 8, eq: flat, gain: 0.55, color: 0 },
+  'lead-gospel': { name: 'Gospel Lead', group: 'Leads', release: 0.2, dyn: 8, eq: flat, gain: 0.36, color: 0 },
+  'lead-rock': { name: 'Rock Lead', group: 'Leads', release: 0.2, dyn: 8, eq: flat, gain: 0.34, color: 0 },
+  'lead-quadrada': { name: 'Square Lead', group: 'Leads', release: 0.2, dyn: 8, eq: flat, gain: 0.28, color: 0 },
+  'lead-assobio': { name: 'Whistle Lead', group: 'Leads', release: 0.2, dyn: 8, eq: flat, gain: 0.42, color: 0 },
+  'lead-super': { name: 'Supersaw', group: 'Leads', release: 0.4, dyn: 12, eq: flat, gain: 0.24, color: 0 },
+  metais: { name: 'Synth Brass', group: 'Synths', release: 0.3, dyn: 14, eq: flat, gain: 0.25, color: 0 },
+  pluck: { name: 'Pluck', group: 'Synths', release: 0.8, dyn: 16, eq: flat, gain: 0.8, color: 0 },
+  sinos: { name: 'Bells', group: 'Synths', release: 2.4, dyn: 20, eq: flat, gain: 0.85, color: 0 },
+  'baixo-synth': { name: 'Synth Bass', group: 'Synths', release: 0.12, dyn: 12, eq: flat, gain: 0.6, color: 0 },
 };
+export const GROUPS = ['Pianos', 'E. Pianos', 'Órgãos', 'Strings', 'Pads', 'Leads', 'Synths'] as const;

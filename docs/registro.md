@@ -22,3 +22,8 @@
 - 2026-12-22: 25 timbres (11 gravados, 14 de síntese própria renderizada offline) e 20 presets de fábrica; origem e licenças em docs/timbres.md. Sonatina descartada por origem incerta.
 - 2026-12-22: cada camada é um canal com equalização do instrumento, drive, movimento (chorus, phaser, tremolo, Leslie) e envios; sete reverbs, eco no andamento e ressonância de cordas com o pedal.
 - 2026-12-22: ao trocar de preset, o canal antigo segue vivo até as notas terminarem; som ainda não carregado mantém o atual tocando até ficar pronto.
+- 2026-12-22: retorno do usuário: sons abafados, artificiais e magros. Piano principal passa a ser o Headroom (Yamaha C3, CC BY 4.0) em duas misturas de microfones (próximo e ambiente). Maestro Concert Grand (CF-3) descartado: o autor exige autorização por escrito.
+- 2026-12-22: sintetizador subtrativo em tempo real (src/audio/va.ts): solos mono com legato, glide e vibrato; pads e cordas analógicas. Receitas em src/core/va-patches.ts.
+- 2026-12-22: pads tocáveis e contínuos feitos de piano, cordas e órgão reais esticados (scripts/build-pads.ts); 5 sons em 12 tons, sem terça.
+- 2026-12-22: efeitos com nomes e unidades reais (MIX, DECAY, PRE-DELAY...), cada um liga e desliga; arpejador com relógio de amostras; pads contínuos independentes do preset (teclas 1 a = no PC).
+- 2026-12-22: visual: rack de pedais coloridos com knobs; barra de pads sempre à vista.

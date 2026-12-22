@@ -27,18 +27,12 @@ export function fullRef(id: string, e: ManifestEntry): SampleRef {
 export const db = (x: number) => 20 * Math.log10(x + 1e-12);
 export function rms(x: Float32Array, a = 0, b = x.length): number { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); }
 
-/** FFT radix-2 in-place */
+const TW = new Map<number, [Float64Array, Float64Array]>();
+/** FFT radix-2 in-place, com senos e cossenos tabelados */
 export function fft(re: Float64Array, im: Float64Array): void {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
-  for (let len = 2; len <= n; len <<= 1) {
-    const a = (-2 * Math.PI) / len;
-    for (let i = 0; i < n; i += len) for (let k = 0; k < len / 2; k++) {
-      const c = Math.cos(a * k), s = Math.sin(a * k), p = i + k, q = p + len / 2;
-      const xr = re[q] * c - im[q] * s, xi = re[q] * s + im[q] * c;
-      re[q] = re[p] - xr; im[q] = im[p] - xi; re[p] += xr; im[p] += xi;
-    }
-  }
+  const n = re.length; let t = TW.get(n); if (!t) { t = [Float64Array.from({ length: n / 2 }, (_, i) => Math.cos((-2 * Math.PI * i) / n)), Float64Array.from({ length: n / 2 }, (_, i) => Math.sin((-2 * Math.PI * i) / n))]; TW.set(n, t); } const [C, S] = t;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { const x = re[i], y = im[i]; re[i] = re[j]; re[j] = x; im[i] = im[j]; im[j] = y; } }
+  for (let len = 2; len <= n; len <<= 1) { const h = len >> 1, st = n / len; for (let i = 0; i < n; i += len) for (let k = 0, w = 0; k < h; k++, w += st) { const c = C[w], s = S[w], p = i + k, q = p + h, xr = re[q] * c - im[q] * s, xi = re[q] * s + im[q] * c; re[q] = re[p] - xr; im[q] = im[p] - xi; re[p] += xr; im[p] += xi; } }
 }
 export function power(x: Float32Array, at: number, n: number): Float64Array {
   const re = new Float64Array(n), im = new Float64Array(n);

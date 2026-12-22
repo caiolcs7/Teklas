@@ -85,6 +85,12 @@ async function synth(id: string): Promise<void> {
   finish(id, E, { ref: p.loop ? -20 : -17, tilt: 0.4 }); save(id, E, 'Síntese própria do Teklas.');
 }
 
+/** Headroom: dois pares de microfones (próximo e Decca Tree) somados na proporção pedida */
+async function headroom(close: number, decca: number, tag: string): Promise<Zone[]> {
+  const dir = join(src, 'BengtNilsson.HeadroomPiano/Samples'), tmp = join(src, '../headroom-mix', tag), out: Zone[] = [], V5 = [[1, 45], [46, 72], [73, 96], [97, 114], [115, 127]]; mkdirSync(tmp, { recursive: true });
+  const jobs: [number, number][] = []; for (let l = 1; l <= 5; l++) for (let k = 21; k <= 108; k += 3) jobs.push([l, k]);
+  await pool(jobs, async ([l, k]) => { const f = join(tmp, `${l}-${k}.wav`); if (!existsSync(f)) { const [a, b] = await Promise.all(['CLOSE', 'DECCA'].map((m) => read(join(dir, `HEADROOM PIANO LEVEL${l} ${m} ${k}.flac`)))), n = Math.max(a[0].length, b[0].length), la = 10 ** ((-20 - level(a, 0, SR / 2)) / 20) * close, lb = 10 ** ((-20 - level(b, 0, SR / 2)) / 20) * decca; const y = [0, 1].map((c) => Float32Array.from({ length: n }, (_, i) => (a[c][i] ?? 0) * la + (b[c][i] ?? 0) * lb)) as St; let pk = 0; for (const c of y) for (const v of c) pk = Math.max(pk, Math.abs(v)); await write(f, y.map((c) => c.map((v) => (v * 0.8) / pk)) as St, { wav: true }); } out.push({ file: f, root: k, lo: V5[l - 1][0], hi: V5[l - 1][1], name: `${l}-${k}` }); }); return out;
+}
 const V = 'VCSL/', S = 'VSCO-2-CE/Strings/', G = 'GregSullivan.E-Pianos/';
 /** naipe completo: para cada nota mistura violinos, violas, violoncelos e a oitava grave */
 async function strings(): Promise<Zone[]> {
@@ -98,7 +104,10 @@ async function strings(): Promise<Zone[]> {
       const x = await get(near.file), c = cents(x, near.root, 1, SR), y = resample(x, 2 ** ((n - near.root - c / 100) / 12)), lev = 10 ** ((-20 - level(y, SR, SR * 3)) / 20) * g, off = k * 260; for (let i = 0; i < L.length - off; i++) { const w = Math.min(1, Math.max(0, (y[0].length - 4800 - i) / 4800)); L[i + off] += (y[0][i] ?? 0) * lev * (1 - pan) * w; R[i + off] += (y[1][i] ?? 0) * lev * (1 + pan) * w; } }
     const f = join(tmp, `${r}.ogg`); let pk = 0; for (const c of [L, R]) for (const v of c) pk = Math.max(pk, Math.abs(v)); await write(f, [L.map((v) => (v * 0.7) / pk), R.map((v) => (v * 0.7) / pk)], { kbps: 320 }); out.push({ file: f, root: r, lo: 1, hi: 127, name: `${r}` }); }, 3); return out;
 }
+const HR = 'Headroom Piano (Yamaha C3), de Bengt Nilsson (CC BY 4.0), mapeado por kinwie.';
 const SPECS: Record<string, Spec> = {
+  headroom: { zones: () => headroom(1, 0.55, 'palco'), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: HR },
+  'headroom-sala': { zones: () => headroom(0.35, 1, 'sala'), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: HR },
   rhodes: { zones: async () => sfz(join(src, 'jlearman.jRhodes3d'), 'jRhodes3d-mono-no-xfade.sfz', 'jRhodes3d-mono'), mono: true, credit: 'Baseado em jRhodes3d, de Jeff Learman (CC BY 4.0), github.com/sfzinstruments/jlearman.jRhodes3d.' },
   wurlitzer: { zones: async () => sfz(join(src, G, 'Wurlitzer EP200'), 'Wurlitzer EP200.sfz', 'Samples'), mono: true, credit: 'Wurlitzer EP200 de Greg Sullivan (CC BY 3.0).' },
   cp80: { zones: async () => sfz(join(src, G, 'CP80'), 'CP80.sfz', 'Samples'), mono: true, credit: 'CP-80 de Greg Sullivan (CC BY 3.0).' },

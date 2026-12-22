@@ -202,6 +202,7 @@ export type LibraryOut = {
   tail: (id: string, data: Int16Array[]) => void;
   tailFailed: (id: string) => void;
   unload: (inst: string) => void;
+  forget: (inst: string, id: string) => void;
 };
 type Entry = { ready: boolean; playable: Promise<void>; full: Promise<void>; bytes: number; used: number; tails?: TailService; ids: string[]; credit: string };
 
@@ -213,19 +214,26 @@ export class Library {
   private map = new Map<string, Entry>(); private owner = new Map<string, string>(); private convert = workerConvert(); private clock = 0; private pinned = new Set<string>(); private manifests = new Map<string, Promise<Manifest>>();
   /** progresso 0..1 do que está carregando em primeiro plano */
   onProgress: (inst: string, p: number) => void = () => {};
-  constructor(private base: string, private ctx: BaseAudioContext, private quality: Quality, private out: LibraryOut, private limit: number) {}
+  constructor(private base: string, private ctx: BaseAudioContext, private quality: Quality, private out: LibraryOut, private limit: number, /** síntese em tempo real: nada a carregar */ private synth: (id: string) => boolean = () => false) {}
 
   private manifest(id: string): Promise<Manifest> { let m = this.manifests.get(id); if (!m) { m = loadManifest(`${this.base}/${id}/manifest.json`); this.manifests.set(id, m); m.catch(() => this.manifests.delete(id)); } return m; }
   private bytes(id: string, m: Manifest, file: string): Promise<ArrayBuffer> { return cachedBytes(`${m.version}/${file}`, `${this.base}/${id}/${file}`, async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.arrayBuffer(); }); }
-  isReady(ids: string[]): boolean { return ids.every((i) => this.map.get(i)?.ready); }
+  private padIds: string[] = [];
+  /** carrega um tom de pad contínuo; mantém os 5 últimos na memória */
+  async drone(id: string): Promise<void> {
+    if (this.padIds.includes(id)) return; const m = await this.manifest('drone'), e = m.sets.alta.find((x) => x.id === id); if (!e) throw new Error(`pad ${id}`);
+    await loadSet([e], (f) => this.bytes('drone', m, f), (b) => this.ctx.decodeAudioData(b), () => {}, (s) => this.out.samples('drone', s), this.convert);
+    this.padIds.push(id); if (this.padIds.length > 5) this.out.forget('drone', this.padIds.shift()!);
+  }
+  isReady(ids: string[]): boolean { return ids.every((i) => this.synth(i) || this.map.get(i)?.ready); }
   credits(): string[] { return [...new Set([...this.map.values()].map((e) => e.credit).filter(Boolean))]; }
   need(id: string): void { const o = this.owner.get(id); if (o) void this.map.get(o)?.tails?.need(id); }
   /** instrumentos do preset atual: nunca são soltos */
   pin(ids: string[]): void { this.pinned = new Set(ids); for (const i of ids) { const e = this.map.get(i); if (e) e.used = ++this.clock; } }
 
   /** resolve assim que a primeira camada de cada um toca; o resto segue carregando */
-  async ensure(ids: string[]): Promise<void> { await Promise.all([...new Set(ids)].map((i) => this.start(i).playable)); }
-  async full(ids: string[]): Promise<void> { for (const i of new Set(ids)) await this.start(i).full; }
+  async ensure(ids: string[]): Promise<void> { await Promise.all([...new Set(ids)].filter((i) => !this.synth(i)).map((i) => this.start(i).playable)); }
+  async full(ids: string[]): Promise<void> { for (const i of new Set(ids)) if (!this.synth(i)) await this.start(i).full; }
 
   private start(id: string): Entry {
     const had = this.map.get(id); if (had) { had.used = ++this.clock; return had; }

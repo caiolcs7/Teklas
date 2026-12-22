@@ -1,10 +1,10 @@
-import type { EchoCfg, Space } from '../core/types';
+import type { DelayCfg, ReverbCfg } from '../core/types';
 import { BEATS } from '../core/preset';
 import { Echo } from './echo';
 import { Limiter } from './limiter';
 import { Reverb } from './reverb';
 
-export type MasterCfg = { space: Space; echo: EchoCfg; bpm: number; comp: number };
+export type MasterCfg = { reverb: ReverbCfg; delay: DelayCfg; bpm: number; comp: number };
 const MAKEUP = 0.35, COMP_K = 10; // definidos por medição (tools/measure-mix.ts)
 
 /** Soma das camadas: cola (compressor suave), eco, ambiente e limiter. Sem look-ahead: atraso zero. */
@@ -15,14 +15,14 @@ export class Master {
   private rev: Reverb; private old: Reverb | null = null; private oldN = 0; private echo: Echo; private lim: Limiter;
   private wet = 0; private wetT = 0; private ew = 0; private ewT = 0; private comp = 0; private compT = 0; private env = 0; private quiet = 0; private atk: number; private rel: number;
   constructor(private sr: number) {
-    this.rev = new Reverb(sr, 'sala'); this.echo = new Echo(sr); this.lim = new Limiter(sr);
+    this.rev = new Reverb(sr, 'hall'); this.echo = new Echo(sr); this.lim = new Limiter(sr);
     this.atk = 1 - Math.exp(-1 / (0.012 * sr)); this.rel = 1 - Math.exp(-1 / (0.18 * sr));
   }
   set(c: MasterCfg, snap = false): void {
     // ambiente novo: o anterior termina de soar por baixo, sem corte
-    if (c.space.type !== this.rev.type) { if (!this.asleep) { this.old = this.rev; this.oldN = this.sr * 4; } this.rev = new Reverb(this.sr, c.space.type); }
-    this.rev.set(c.space.decay); this.echo.set((60 / c.bpm) * BEATS[c.echo.beat], c.echo.feedback);
-    this.wetT = c.space.level ** 1.4 * 1.1; this.ewT = c.echo.level; this.compT = c.comp;
+    if (c.reverb.type !== this.rev.type) { if (!this.asleep) { this.old = this.rev; this.oldN = this.sr * 6; } this.rev = new Reverb(this.sr, c.reverb.type); }
+    this.rev.set(c.reverb); this.echo.set((60 / c.bpm) * BEATS[c.delay.time], c.delay.feedback * 0.9, c.delay.tone);
+    this.wetT = c.reverb.mix ** 1.3 * 1.25; this.ewT = c.delay.mix; this.compT = c.comp;
     if (snap) { this.wet = this.wetT; this.ew = this.ewT; this.comp = this.compT; }
   }
   process(l: Float32Array, r: Float32Array): void {

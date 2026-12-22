@@ -61,7 +61,7 @@ const group = (size) => Array.from({ length: 16 / size }, (_, g) => {
   const part = vel.slice(g * size, g * size + size);
   return { v: part.at(-1).v, lo: part[0].lo, hi: part.at(-1).hi };
 });
-const sets = { alta: group(1), leve: group(2) };
+const sets = { alta: group(2), leve: group(2) }; // 8 camadas: metade do download, sem perda prática
 
 const notes = {};
 await pool(regions.flatMap((r) => vel.map((L) => ({ r, v: L.v }))), async ({ r, v }) => {
