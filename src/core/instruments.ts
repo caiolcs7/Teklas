@@ -1,6 +1,6 @@
 export type Eq = { body: number; mud: number; pres: number; air: number };
 export type Instrument = {
-  name: string; group: 'Pianos' | 'E. Pianos' | 'Órgãos' | 'Strings' | 'Pads' | 'Leads' | 'Synths';
+  name: string; group: 'Pianos' | 'E. Pianos' | 'Órgãos' | 'Strings' | 'Pads' | 'Leads' | 'Synths' | 'Baixo e guitarra' | 'Sinos';
   /** abafador de piano: release por tecla e agudos livres; senão, release fixo em segundos */
   release: 'piano' | number;
   /** faixa de dinâmica em dB (0 = volume não depende da força) */
@@ -8,12 +8,14 @@ export type Instrument = {
   eq: Eq; gain: number; resonance?: boolean;
   /** quanto a força muda a cor (escolha da camada gravada) */
   color: number;
+  /** passa pela caixa de guitarra depois do drive */
+  cab?: boolean;
 };
 const flat: Eq = { body: 0, mud: 0, pres: 0, air: 0 };
 const E = (body: number, mud: number, pres: number, air: number): Eq => ({ body, mud, pres, air });
 export const INSTRUMENTS: Record<string, Instrument> = {
   headroom: { name: 'Headroom Grand', group: 'Pianos', release: 'piano', dyn: 23, eq: E(0, -2, 4.5, 9), gain: 1, resonance: true, color: 1 },
-  'headroom-sala': { name: 'Headroom ambiente', group: 'Pianos', release: 'piano', dyn: 22, eq: E(0, -3, 5, 10), gain: 1, resonance: true, color: 0.9 },
+  'headroom-sala': { name: 'Headroom ambiente', group: 'Pianos', release: 'piano', dyn: 22, eq: E(4, 1, 3.5, 8), gain: 1, resonance: true, color: 0.9 },
   salamander: { name: 'Concert C5', group: 'Pianos', release: 'piano', dyn: 24, eq: E(0, -1.5, 3.5, 11), gain: 1, resonance: true, color: 1 },
   steinway: { name: 'Concert B', group: 'Pianos', release: 'piano', dyn: 24, eq: E(1, -2, 6, 13), gain: 1, resonance: true, color: 0.6 },
   vertical: { name: 'Upright', group: 'Pianos', release: 'piano', dyn: 22, eq: E(1, -2, 5, 11), gain: 1, resonance: true, color: 0.4 },
@@ -35,14 +37,19 @@ export const INSTRUMENTS: Record<string, Instrument> = {
   'pad-cordas': { name: 'Frozen Strings', group: 'Pads', release: 3.4, dyn: 8, eq: flat, gain: 0.55, color: 0 },
   'pad-shimmer': { name: 'Shimmer Pad', group: 'Pads', release: 3.8, dyn: 8, eq: flat, gain: 0.45, color: 0 },
   'pad-vozes': { name: 'Air Voices', group: 'Pads', release: 3.4, dyn: 8, eq: flat, gain: 0.55, color: 0 },
-  'lead-gospel': { name: 'Gospel Lead', group: 'Leads', release: 0.2, dyn: 8, eq: flat, gain: 0.36, color: 0 },
+  'lead-gospel': { name: 'Soul Lead', group: 'Leads', release: 0.2, dyn: 10, eq: E(0, 0, 1, 0), gain: 0.32, color: 0 },
+  'lead-fusion': { name: 'Fusion Lead', group: 'Leads', release: 0.2, dyn: 10, eq: E(0, 0, 1, 0), gain: 0.4, color: 0 },
+  'lead-talk': { name: 'Talk Lead', group: 'Leads', release: 0.2, dyn: 9, eq: flat, gain: 0.4, color: 0 },
   'lead-rock': { name: 'Rock Lead', group: 'Leads', release: 0.2, dyn: 8, eq: flat, gain: 0.34, color: 0 },
   'lead-quadrada': { name: 'Square Lead', group: 'Leads', release: 0.2, dyn: 8, eq: flat, gain: 0.28, color: 0 },
   'lead-assobio': { name: 'Whistle Lead', group: 'Leads', release: 0.2, dyn: 8, eq: flat, gain: 0.42, color: 0 },
   'lead-super': { name: 'Supersaw', group: 'Leads', release: 0.4, dyn: 12, eq: flat, gain: 0.24, color: 0 },
   metais: { name: 'Synth Brass', group: 'Synths', release: 0.3, dyn: 14, eq: flat, gain: 0.25, color: 0 },
   pluck: { name: 'Pluck', group: 'Synths', release: 0.8, dyn: 16, eq: flat, gain: 0.8, color: 0 },
-  sinos: { name: 'Bells', group: 'Synths', release: 2.4, dyn: 20, eq: flat, gain: 0.85, color: 0 },
-  'baixo-synth': { name: 'Synth Bass', group: 'Synths', release: 0.12, dyn: 12, eq: flat, gain: 0.6, color: 0 },
+  baixo: { name: 'Electric Bass', group: 'Baixo e guitarra', release: 0.09, dyn: 14, eq: E(3, -5, 9, 6), gain: 1.15, color: 0.8 },
+  'baixo-synth': { name: 'Synth Bass', group: 'Baixo e guitarra', release: 0.12, dyn: 12, eq: flat, gain: 0.6, color: 0 },
+  guitarra: { name: 'Electric Guitar', group: 'Baixo e guitarra', release: 0.14, dyn: 14, eq: E(3, 0, 2, 2), gain: 0.75, color: 0.8, cab: true },
+  sinos: { name: 'Bells', group: 'Sinos', release: 2.2, dyn: 18, eq: E(-3, -1, 0, 0), gain: 0.9, color: 0.9 },
+  tubulares: { name: 'Tubular Bells', group: 'Sinos', release: 2.6, dyn: 18, eq: flat, gain: 1, color: 0.8 },
 };
-export const GROUPS = ['Pianos', 'E. Pianos', 'Órgãos', 'Strings', 'Pads', 'Leads', 'Synths'] as const;
+export const GROUPS = ['Pianos', 'E. Pianos', 'Órgãos', 'Strings', 'Pads', 'Leads', 'Synths', 'Baixo e guitarra', 'Sinos'] as const;

@@ -27,3 +27,7 @@
 - 2026-12-22: pads tocáveis e contínuos feitos de piano, cordas e órgão reais esticados (scripts/build-pads.ts); 5 sons em 12 tons, sem terça.
 - 2026-12-22: efeitos com nomes e unidades reais (MIX, DECAY, PRE-DELAY...), cada um liga e desliga; arpejador com relógio de amostras; pads contínuos independentes do preset (teclas 1 a = no PC).
 - 2026-12-22: visual: rack de pedais coloridos com knobs; barra de pads sempre à vista.
+- 2026-12-22: retorno do usuário: Worship Piano ainda magro, leads longe do estilo Eli Soares, Bells não parecia sino. Worship Piano refeito (piano próximo com graves e compressão, mais cordas sustentadas). Leads Soul, Fusion e Talk no lugar do Gospel Lead: entrada por baixo da nota (scoop), abertura pela força do toque, formantes de voz no Talk.
+- 2026-12-22: Bells agora é gravação real (hand chimes, glockenspiel e sino tubular somados); Tubular Bells novo. Baixo elétrico de 5 cordas e guitarra Gretsch (Karoryfer, CC0), com caixa de alto-falante depois do drive. Delay ganhou Slap (95 ms fixos).
+- 2026-12-22: visual: cordas no cabeçalho vibram com as notas, uma por tecla; cada família de som tem cor e desenho; filtro por família; luz dos pedais pisca na velocidade real do efeito.
+- 2026-12-22: presets refeitos na atualização: se o usuário mexeu no antigo, a versão dele fica com "(seu)" no nome.

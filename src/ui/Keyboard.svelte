@@ -7,6 +7,8 @@
   let canvas: HTMLCanvasElement;
   let rects: KeyRect[] = [];
   let w = 0, h = 0, dpr = 1, raf = 0;
+  /** brilho de cada tecla: acende na hora, apaga em 160 ms */
+  const glow = new Map<number, number>(); let last = 0;
 
   /** cor de cada nota: a da camada da zona onde ela cai */
   function zoneColor(n: number): string | null {
@@ -18,27 +20,29 @@
     return null;
   }
 
-  function draw() {
-    raf = 0;
+  function draw(t = 0) {
+    raf = 0; const dt = last ? Math.min(50, t - last) : 16;
     const c = canvas?.getContext('2d');
     if (!c || !w) return;
-    const on = new Set(notes);
+    const on = new Set(notes); for (const n of on) glow.set(n, 1);
+    for (const [n, g] of glow) if (!on.has(n)) { if (g - dt / 160 > 0) glow.set(n, g - dt / 160); else glow.delete(n); }
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, w, h);
     const band = 6, kh = h - band;
     for (const k of rects) {
       const col = zoneColor(k.note) ?? LAYER_COLORS[0];
-      const lit = on.has(k.note);
-      const y = band + (lit ? 3 : 0); // tecla pressionada desce
+      const lit = on.has(k.note), g = glow.get(k.note) ?? 0;
+      const y = band + g * 3; // tecla pressionada desce
       if (!k.black) {
         c.fillStyle = preset.zones.length ? col : '#35494a'; c.fillRect(k.x, 0, k.w, band - 2);
-        c.fillStyle = lit ? col : '#edf1ec'; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - (lit ? 3 : 0));
+        c.fillStyle = '#edf1ec'; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); c.globalAlpha = 1; }
         if (!lit) { c.fillStyle = '#b9c4c1'; c.fillRect(k.x + 0.5, h - 4, k.w - 1.5, 4); }
       } else {
         c.fillStyle = '#0f1b1c'; c.fillRect(k.x - 1, band, k.w + 2, k.h - band + 1);
-        c.fillStyle = lit ? col : '#22282a'; c.fillRect(k.x, y, k.w, k.h - band - (lit ? 0 : 5));
+        c.fillStyle = '#22282a'; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); c.globalAlpha = 1; }
       }
     }
+    if (glow.size > on.size) { last = t; schedule(); } else last = 0;
   }
   const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
 

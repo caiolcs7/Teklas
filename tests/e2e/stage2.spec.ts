@@ -48,7 +48,7 @@ test('celular em paisagem: teclado e pânico visíveis sem rolar', async ({ page
 test('primeira abertura já traz os pianos prontos', async ({ page }) => {
   await fakeMidi(page);
   await page.goto('/');
-  for (const n of ['Grand Live', 'Worship Piano', 'Suitcase Rhodes', 'Gospel Lead', 'Rock Lead']) await expect(page.getByRole('button', { name: new RegExp(`^${n}`) })).toBeVisible();
+  for (const n of ['Grand Live', 'Worship Piano', 'Suitcase Rhodes', 'Soul Lead', 'Rock Lead']) await expect(page.getByRole('button', { name: new RegExp(`^${n}`) })).toBeVisible();
 });
 
 test('som sai de verdade, limpo e no nível certo, e segue sem falha na troca de preset', async ({ page }) => {
@@ -147,7 +147,7 @@ test('cada família de timbre soa de verdade no navegador', async ({ page }) => 
     window.AudioWorkletNode = class extends W { constructor(c: BaseAudioContext, n: string, o?: AudioWorkletNodeOptions) { super(c, n, o); const a = c.createAnalyser(); a.fftSize = 8192; this.connect(a); (window as unknown as { __a: AnalyserNode }).__a = a; } } as typeof AudioWorkletNode;
   });
   await ready(page);
-  for (const n of ['Suitcase Rhodes', 'Dirty Wurli', 'DX Ballad', 'B3 Gospel', 'Pipe Organ', 'Shimmer Pad', 'Warm Analog Pad', 'Cinematic Strings', 'Gospel Lead', 'Rock Lead', 'Pop Piano']) {
+  for (const n of ['Suitcase Rhodes', 'Dirty Wurli', 'DX Ballad', 'B3 Gospel', 'Pipe Organ', 'Shimmer Pad', 'Warm Analog Pad', 'Cinematic Strings', 'Soul Lead', 'Rock Lead', 'Pop Piano']) {
     await page.getByRole('button', { name: new RegExp(`^${n}`) }).click();
     await expect(page.getByTestId('preset-name')).toHaveText(n, { timeout: 15_000 });
     await page.getByTestId('panic').click();
@@ -156,4 +156,27 @@ test('cada família de timbre soa de verdade no navegador', async ({ page }) => 
     await expect.poll(() => page.evaluate(() => { const b = new Float32Array(8192); (window as unknown as { __a: AnalyserNode }).__a.getFloatTimeDomainData(b); return Math.max(...b.map(Math.abs)); }), { message: n }).toBeGreaterThan(0.05);
     for (const k of [55, 60, 64]) await send(page, 0x80, k, 0);
   }
+});
+
+test('filtrar por família e abrir a guitarra: slap já escolhido', async ({ page }) => {
+  await fakeMidi(page);
+  await ready(page);
+  await page.getByRole('button', { name: 'Leads', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Fusion Lead/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Grand Live/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Baixo e guitarra', exact: true }).click();
+  await page.getByRole('button', { name: /^Drive Guitar/ }).click();
+  await expect(page.getByTestId('preset-name')).toHaveText('Drive Guitar', { timeout: 15_000 });
+  await tab(page, 'Effects');
+  await expect(page.getByRole('button', { name: 'Slap' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Drive: desligar' })).toBeVisible();
+});
+
+test('atualização: preset refeito que você mudou continua como cópia', async ({ page }) => {
+  await fakeMidi(page);
+  await ready(page);
+  await page.evaluate(() => localStorage.setItem('teklas:factory', '3'));
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Worship Piano \(seu\)/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Worship Piano/ })).toHaveCount(2);
 });

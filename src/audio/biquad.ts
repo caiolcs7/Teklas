@@ -2,14 +2,15 @@
 export class Biquad {
   private c = new Float64Array([1, 0, 0, 0, 0]); private t = new Float64Array([1, 0, 0, 0, 0]);
   private l1 = 0; private l2 = 0; private r1 = 0; private r2 = 0;
-  constructor(private sr: number, private kind: 'hp' | 'ls' | 'pk' | 'hs', private f: number, private q: number) {}
+  constructor(private sr: number, private kind: 'hp' | 'lp' | 'ls' | 'pk' | 'hs', private f: number, private q: number) {}
   private flat = true;
   set(gainDb: number, snap: boolean): void {
-    if (this.kind !== 'hp' && gainDb === 0 && this.flat) return; // neutro e nunca usado: não gasta CPU
+    if (this.kind !== 'hp' && this.kind !== 'lp' && gainDb === 0 && this.flat) return; // neutro e nunca usado: não gasta CPU
     this.flat = false;
     const w = (2 * Math.PI * this.f) / this.sr, cs = Math.cos(w), al = Math.sin(w) / (2 * this.q), A = 10 ** (gainDb / 40), sq = 2 * Math.sqrt(A) * al;
     let b0, b1, b2, a0, a1, a2;
     if (this.kind === 'hp') { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = b0; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; }
+    else if (this.kind === 'lp') { b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = b0; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; }
     else if (this.kind === 'pk') { b0 = 1 + al * A; b1 = -2 * cs; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cs; a2 = 1 - al / A; }
     else {
       const k = this.kind === 'ls' ? 1 : -1;

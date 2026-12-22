@@ -25,7 +25,7 @@ Antes: teclado ligado e cabo USB conectado ao PC ou ao celular. Volume do sistem
 | 18 | B3 Gospel: Effects, Rotary, alternar Slow e Fast segurando um acorde | A rotação acelera e desacelera aos poucos | | |
 | 19 | Segurar um pad por 1 minuto | Som contínuo, sem emenda audível | | |
 | 20 | Trocar o tipo de reverb com o pedal pressionado | A cauda anterior termina naturalmente | | |
-| 21 | Gospel Lead e Rock Lead: frases ligadas e soltas | Notas ligadas deslizam; o vibrato entra depois; soltar volta à nota anterior presa | | |
+| 21 | Soul Lead, Fusion Lead e Rock Lead: frases ligadas e soltas | Notas ligadas deslizam; o vibrato entra depois; soltar volta à nota anterior presa | | |
 | 22 | Pluck Arp com HOLD, mudando o BPM | Segue no tempo, sem tropeço | | |
 | 23 | Pad contínuo em D, trocar para G e trocar de preset | Passagem suave, sem buraco; o pad não para na troca de preset | | |
 

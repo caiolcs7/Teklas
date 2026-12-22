@@ -45,7 +45,6 @@ function organ(bars: string, perc: number) { return (_f: number, m: number): St 
   return sat(o, 0.5); }; }
 
 export const PATCHES: Record<string, Patch> = {
-  sinos: { name: 'Sinos', lo: 48, hi: 100, step: 4, secs: 6, make: (f) => { const o = buf(6); for (let c = 0; c < 2; c++) { const d = c ? 0.35 : -0.35; for (let i = 0; i < o[0].length; i++) { const t = i / SR, w = TAU * t; o[c][i] = 0.5 * Math.exp(-t / 1.9) * Math.sin(w * (f + d) + 1.6 * Math.exp(-t / 0.7) * Math.sin(w * f * 3.5)) + 0.25 * Math.exp(-t / 1.1) * Math.sin(w * (f * 2 - d) + 0.9 * Math.exp(-t / 0.25) * Math.sin(w * f * 7.01)) + 0.18 * Math.exp(-t / 2.6) * Math.sin(w * f); } } return env(o, (t) => smooth(t, 0.002)); } },
   'orgao-louvor': { name: 'Órgão louvor', lo: 36, hi: 96, step: 3, secs: 1.6, loop: [0.55, 1.55], xf: 0, coherent: true, make: organ('808808008', 0) },
   'orgao-gospel': { name: 'Órgão gospel', lo: 36, hi: 96, step: 3, secs: 1.6, loop: [0.55, 1.55], xf: 0, coherent: true, make: organ('888600000', 3) },
   'orgao-cheio': { name: 'Órgão cheio', lo: 36, hi: 96, step: 3, secs: 1.6, loop: [0.55, 1.55], xf: 0, coherent: true, make: organ('888888888', 0) },

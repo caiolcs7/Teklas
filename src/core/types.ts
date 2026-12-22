@@ -21,6 +21,8 @@ export type VelocityCurve = 'soft' | 'normal' | 'hard' | 'fixed';
 
 export type SpaceType = 'room' | 'studio' | 'hall' | 'plate' | 'church' | 'cathedral' | 'shimmer';
 export type Beat = '1/2' | '1/4' | '1/8.' | '1/4t' | '1/8' | '1/8t' | '1/16';
+/** SLAP: repetição curta de 95 ms, fora do tempo da música */
+export type DelayTime = Beat | 'slap';
 /** Rack da camada. Valores 0..1, salvo EQ (dB, -12..12). Cada inserto liga e desliga sozinho. */
 export type LayerFx = {
   eq: { low: number; mid: number; high: number };
@@ -35,7 +37,7 @@ export type LayerFx = {
 /** Ajustes do sintetizador sobre a receita: cutoff/reso -1..1; attack em s; o resto 0..1 */
 export type SynthCfg = { cutoff: number; reso: number; attack: number; release: number; glide: number; vibrato: number };
 export type ReverbCfg = { type: SpaceType; decay: number; predelay: number; damp: number; lowcut: number; mix: number };
-export type DelayCfg = { time: Beat; feedback: number; tone: number; mix: number };
+export type DelayCfg = { time: DelayTime; feedback: number; tone: number; mix: number };
 export type ArpMode = 'up' | 'down' | 'updown' | 'random' | 'order' | 'chord';
 export type ArpCfg = { on: boolean; mode: ArpMode; rate: Beat; octaves: number; gate: number; swing: number; hold: boolean };
 

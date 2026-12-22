@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { EngineCore } from '../../src/audio/engine-core';
-import { defaultFx, defaultLayer, defaultPreset, defaultSynth } from '../../src/core/preset';
+import { defaultFx, defaultLayer, defaultPreset, defaultSynth, delaySecs, validatePreset } from '../../src/core/preset';
+import { FACTORY } from '../../src/core/factory';
+import { Va } from '../../src/audio/va';
 import { VA } from '../../src/core/va-patches';
 import { staticSample } from '../../src/samples/manifest';
 import type { ArpCfg, Preset } from '../../src/core/types';
@@ -48,5 +50,20 @@ describe('Pad contínuo', () => {
   });
   it('segue tocando na troca de preset, espera a gravação chegar e obedece ao pânico', () => {
     const e = mk(); go(e, 'drone:x:7'); run(e, 0.2); const d = new Int16Array(SR).fill(8000); e.message({ t: 'samples', instrument: 'drone', s: [{ ...staticSample('drone:x:7', 60, [d, d], SR), loop: [1000, 40000] }], append: true }); run(e, 1.3); e.message({ t: 'preset', p: { ...defaultPreset(), id: 'outro' } }); expect(Math.abs(run(e, 0.2)[5000])).toBeGreaterThan(0.05); e.message({ t: 'panic' }); run(e, 0.4); expect(Math.abs(run(e, 0.1)[100])).toBeLessThan(1e-3);
+  });
+});
+
+describe('solos expressivos, caixa e slap', () => {
+  const hzAt = (x: Float32Array, a: number, n: number) => { let best = 0, bv = -1; for (let f = 380; f <= 480; f += 1) { let re = 0, im = 0; for (let i = 0; i < n; i++) { const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n); re += x[a + i] * w * Math.cos((2 * Math.PI * f * i) / 48000); im += x[a + i] * w * Math.sin((2 * Math.PI * f * i) / 48000); } if (re * re + im * im > bv) { bv = re * re + im * im; best = f; } } return best; };
+  it('a nota entra por baixo e assenta no tom', () => {
+    const v = new Va(48000), l = new Float32Array(48000), r = new Float32Array(48000); v.start(VA['lead-gospel'], defaultSynth(), 69, 1, 1, null); v.render(l, r, 0, 48000);
+    expect(hzAt(l, 200, 2400)).toBeLessThan(432); expect(Math.abs(hzAt(l, 12000, 4800) - 440)).toBeLessThan(3);
+  });
+  it.each(['lead-gospel', 'lead-fusion', 'lead-talk'])('%s fica finito e audível com os botões no extremo', (id) => {
+    const v = new Va(48000), l = new Float32Array(48000), r = new Float32Array(48000); v.start(VA[id], { ...defaultSynth(), cutoff: 1, reso: 1 }, 96, 1, 1, null); v.render(l, r, 0, 48000);
+    let pk = 0; for (const x of l) { if (!Number.isFinite(x)) throw new Error('NaN'); pk = Math.max(pk, Math.abs(x)); } expect(pk).toBeGreaterThan(0.02); expect(pk).toBeLessThan(6);
+  });
+  it('slap é fixo, sem depender do BPM, e sobrevive à validação', () => {
+    expect(delaySecs('slap', 60)).toBe(delaySecs('slap', 180)); const p = FACTORY.find((x) => x.id === 'guitar')!; expect(validatePreset(p).delay.time).toBe('slap');
   });
 });

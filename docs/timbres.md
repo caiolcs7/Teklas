@@ -14,7 +14,10 @@ Todos podem ser redistribuídos dentro do app. Os créditos aparecem em Ajustes.
 | Pipe Organ, Pipe Flutes | Versilian Community Sample Library | CC0 |
 | String Section, Harp | VSCO 2 Community Edition | CC0 |
 | Frozen Piano, Frozen Strings, Shimmer Pad, Air Voices e pads contínuos | Headroom Piano, VSCO 2 CE e VCSL esticados (scripts/build-pads.ts) | CC BY 4.0 e CC0 |
-| Órgãos B3 e Bells | Síntese própria renderizada (scripts/synth.ts) | do projeto |
+| Bells, Tubular Bells | VCSL: Hand Chimes, Glockenspiel, Tubular Bells 2 | CC0 |
+| Electric Bass | Black And Blue Basses, Karoryfer Samples | CC0 |
+| Electric Guitar | Black And Green Guitars (Gretsch Anniversary), Karoryfer Samples | CC0 |
+| Órgãos B3 | Síntese própria renderizada (scripts/synth.ts) | do projeto |
 | Leads, Analog Pad, PWM Pad, Analog Strings, Synth Brass, Pluck, Synth Bass | Síntese própria em tempo real (src/audio/va.ts) | do projeto |
 
 Descartada: Maestro Concert Grand (Yamaha CF-3). O autor, Mats Helgesson, não permite modificar nem publicar sem autorização por escrito.

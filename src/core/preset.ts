@@ -1,5 +1,5 @@
 import { INSTRUMENTS } from './instruments';
-import type { ArpMode, Beat, Layer, LayerFx, Preset, SpaceType, SynthCfg, VelocityCurve, Zone } from './types';
+import type { ArpMode, Beat, DelayTime, Layer, LayerFx, Preset, SpaceType, SynthCfg, VelocityCurve, Zone } from './types';
 
 export const LAYER_COLORS = ['#e3242f', '#e3a83b', '#a7ccd6', '#f3b6ae'];
 
@@ -14,6 +14,7 @@ export const SPACES: SpaceType[] = ['room', 'studio', 'hall', 'plate', 'church',
 export const ARPS: ArpMode[] = ['up', 'down', 'updown', 'random', 'order', 'chord'];
 /** duração em tempos (semínimas) */
 export const BEATS: Record<Beat, number> = { '1/2': 2, '1/4': 1, '1/8.': 0.75, '1/4t': 2 / 3, '1/8': 0.5, '1/8t': 1 / 3, '1/16': 0.25 };
+export const delaySecs = (time: DelayTime, bpm: number): number => (time === 'slap' ? 0.095 : (60 / bpm) * BEATS[time]);
 export const defaultFx = (): LayerFx => ({
   eq: { low: 0, mid: 0, high: 0 }, drive: { on: false, drive: 0.3, tone: 0.5, mix: 1 }, comp: { on: false, amount: 0.4 },
   chorus: { on: false, rate: 0.35, depth: 0.5, mix: 0.6 }, phaser: { on: false, rate: 0.3, depth: 0.7, feedback: 0.4, mix: 0.7 }, tremolo: { on: false, rate: 0.7, depth: 0.5, spread: 1 }, rotary: { on: false, fast: false, mix: 1 }, delay: 0, reverb: 0.4,
@@ -91,7 +92,7 @@ export function validatePreset(x: unknown): Preset {
     velocityCurve: CURVES.includes(o.velocityCurve as VelocityCurve) ? (o.velocityCurve as VelocityCurve) : 'normal',
     masterVolume: clamp(o.masterVolume, 0, 1, 0.9),
     reverb: pickOf(merge(d.reverb, o.reverb ?? (old.space && { type: SPACE_OLD[old.space.type ?? ''], decay: old.space.decay, mix: old.space.level })), 'type', SPACES, d.reverb.type),
-    delay: pickOf(merge(d.delay, o.delay ?? (old.echo && { time: old.echo.beat, feedback: old.echo.feedback, mix: old.echo.level })), 'time', Object.keys(BEATS) as Beat[], d.delay.time),
+    delay: pickOf(merge(d.delay, o.delay ?? (old.echo && { time: old.echo.beat, feedback: old.echo.feedback, mix: old.echo.level })), 'time', [...(Object.keys(BEATS) as Beat[]), 'slap'], d.delay.time),
     arp: (() => { const a = pickOf(pickOf(merge(d.arp, o.arp, 0, 1, { octaves: [1, 4] }), 'mode', ARPS, 'up'), 'rate', Object.keys(BEATS) as Beat[], '1/16'); return { ...a, octaves: Math.round(a.octaves) }; })(),
     bpm: Math.round(clamp(o.bpm, 40, 220, d.bpm)), comp: clamp(o.comp, 0, 1, d.comp),
   };

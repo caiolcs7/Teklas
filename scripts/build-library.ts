@@ -104,10 +104,27 @@ async function strings(): Promise<Zone[]> {
       const x = await get(near.file), c = cents(x, near.root, 1, SR), y = resample(x, 2 ** ((n - near.root - c / 100) / 12)), lev = 10 ** ((-20 - level(y, SR, SR * 3)) / 20) * g, off = k * 260; for (let i = 0; i < L.length - off; i++) { const w = Math.min(1, Math.max(0, (y[0].length - 4800 - i) / 4800)); L[i + off] += (y[0][i] ?? 0) * lev * (1 - pan) * w; R[i + off] += (y[1][i] ?? 0) * lev * (1 + pan) * w; } }
     const f = join(tmp, `${r}.ogg`); let pk = 0; for (const c of [L, R]) for (const v of c) pk = Math.max(pk, Math.abs(v)); await write(f, [L.map((v) => (v * 0.7) / pk), R.map((v) => (v * 0.7) / pk)], { kbps: 320 }); out.push({ file: f, root: r, lo: 1, hi: 127, name: `${r}` }); }, 3); return out;
 }
+/** Sino de palco: hand chime (corpo), glockenspiel uma oitava acima (brilho) e sino tubular (batida metálica), todos gravados */
+async function bells(): Promise<Zone[]> {
+  const I = join(src, 'VCSL/Idiophones/Struck Idiophones'), tmp = join(src, '../bells-mix'), out: Zone[] = []; mkdirSync(tmp, { recursive: true });
+  const ch = await folder(join(I, 'Hand Chimes'), /_([A-G]#?)(\d)_(r01)/, [['r01', 1, 127]], 2), gl = await folder(join(I, 'Glockenspiel'), /_(?=[A-G]#?\d_)([A-G]#?)(\d)_\d+()/, [['', 1, 127]], 2), tb = await folder(join(I, 'Tubular Bells 2'), /_([A-G]#?)(\d)_(v\d)/, [['v2', 1, 63], ['v4', 64, 127]], 1);
+  const get = async (z: Zone[], n: number, part: number, ref: number) => { const near = [...z].sort((a, b) => Math.abs(a.root - n) - Math.abs(b.root - n))[0], r = await read(near.file), [a, b] = bounds(r), x = slice(r, a, b), y = resample(x, 2 ** ((n - near.root - cents(x, near.root, part) / 100) / 12)), g = 10 ** ((ref - level(y, 0, Math.min(y[0].length, SR / 2))) / 20); return y.map((c) => c.map((v) => v * g)) as St; };
+  const V3 = [['soft', 1, 55, -13, -13], ['medium', 56, 97, -8, -9], ['loud', 98, 127, -4, -6]] as const, jobs: [number, (typeof V3)[number]][] = []; for (let r = 48; r <= 96; r += 4) for (const v of V3) jobs.push([r, v]);
+  await pool(jobs, async ([r, [tag, lo, hi, gG, gT]]) => {
+    const P = [await get(ch, r, 1, -20), await get(gl.filter((z) => z.name.includes(tag)), Math.min(108, r + 12), 1, -20 + gG), await get(tb.filter((z) => (tag === 'soft') === (z.hi < 64)), r, 2, -20 + gT)], n = Math.min(9 * SR, Math.max(...P.map((p) => p[0].length)));
+    const pan = [0, 0.3, -0.25], y = [0, 1].map((c) => Float32Array.from({ length: n }, (_, i) => P.reduce((s, p, k) => s + (p[c][i] ?? 0) * (1 + (c ? pan[k] : -pan[k])), 0))) as St; let pk = 0; for (const c of y) for (const v of c) pk = Math.max(pk, Math.abs(v));
+    const f = join(tmp, `${tag}-${r}.wav`); await write(f, fadeOut(y.map((c) => c.map((v) => (v * 0.8) / pk)) as St, SR), { wav: true }); out.push({ file: f, root: r, lo, hi, name: `${tag}-${r}` }); }); return out;
+}
+const KB = 'karoryfer.black-and-blue-basses/Samples/darkblack/reg', KG = 'karoryfer.black-and-green-guitars/Samples/green/ord';
 const HR = 'Headroom Piano (Yamaha C3), de Bengt Nilsson (CC BY 4.0), mapeado por kinwie.';
 const SPECS: Record<string, Spec> = {
   headroom: { zones: () => headroom(1, 0.55, 'palco'), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: HR },
   'headroom-sala': { zones: () => headroom(0.35, 1, 'sala'), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: HR },
+  // os nomes da Karoryfer estão uma oitava acima do som real
+  baixo: { zones: async () => (await folder(join(src, KB), /_([a-g]b?)(\d)_(p|mp|mf|f)_rr1\.wav$/, [['p', 1, 40], ['mp', 41, 72], ['mf', 73, 104], ['f', 105, 127]], 0)).filter((z) => z.root % 2 === 0), mono: true, tilt: 0.3, credit: 'Baixo: Black And Blue Basses, de Karoryfer Samples (CC0).' },
+  guitarra: { zones: async () => (await folder(join(src, KG), /_([a-g]b?)(\d)_(p|mf|f)_rr1\.wav$/, [['p', 1, 58], ['mf', 59, 100], ['f', 101, 127]], 0)).filter((z) => z.root % 2 === 0), mono: true, tilt: 0.4, credit: 'Guitarra (Gretsch Anniversary): Black And Green Guitars, de Karoryfer Samples (CC0).' },
+  sinos: { zones: bells, credit: 'Sinos montados a partir da Versilian Community Sample Library (CC0).' },
+  tubulares: { zones: () => folder(join(src, 'VCSL/Idiophones/Struck Idiophones/Tubular Bells 2'), /_([A-G]#?)(\d)_(v\d)/, [['v2', 1, 70], ['v4', 71, 127]], 1), partial: () => 2, credit: 'Sinos tubulares da Versilian Community Sample Library (CC0).' },
   rhodes: { zones: async () => sfz(join(src, 'jlearman.jRhodes3d'), 'jRhodes3d-mono-no-xfade.sfz', 'jRhodes3d-mono'), mono: true, credit: 'Baseado em jRhodes3d, de Jeff Learman (CC BY 4.0), github.com/sfzinstruments/jlearman.jRhodes3d.' },
   wurlitzer: { zones: async () => sfz(join(src, G, 'Wurlitzer EP200'), 'Wurlitzer EP200.sfz', 'Samples'), mono: true, credit: 'Wurlitzer EP200 de Greg Sullivan (CC BY 3.0).' },
   cp80: { zones: async () => sfz(join(src, G, 'CP80'), 'CP80.sfz', 'Samples'), mono: true, credit: 'CP-80 de Greg Sullivan (CC BY 3.0).' },

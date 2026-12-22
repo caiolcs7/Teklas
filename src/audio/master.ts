@@ -1,5 +1,5 @@
 import type { DelayCfg, ReverbCfg } from '../core/types';
-import { BEATS } from '../core/preset';
+import { delaySecs } from '../core/preset';
 import { Echo } from './echo';
 import { Limiter } from './limiter';
 import { Reverb } from './reverb';
@@ -21,7 +21,7 @@ export class Master {
   set(c: MasterCfg, snap = false): void {
     // ambiente novo: o anterior termina de soar por baixo, sem corte
     if (c.reverb.type !== this.rev.type) { if (!this.asleep) { this.old = this.rev; this.oldN = this.sr * 6; } this.rev = new Reverb(this.sr, c.reverb.type); }
-    this.rev.set(c.reverb); this.echo.set((60 / c.bpm) * BEATS[c.delay.time], c.delay.feedback * 0.9, c.delay.tone);
+    this.rev.set(c.reverb); this.echo.set(delaySecs(c.delay.time, c.bpm), c.delay.feedback * 0.9, c.delay.tone);
     this.wetT = c.reverb.mix ** 1.3 * 1.25; this.ewT = c.delay.mix; this.compT = c.comp;
     if (snap) { this.wet = this.wetT; this.ew = this.ewT; this.comp = this.compT; }
   }

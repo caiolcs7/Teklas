@@ -11,19 +11,20 @@
   function key(e: KeyboardEvent) { const d = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02, PageUp: 0.1, PageDown: -0.1 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); onchange(clamp(value + d * (max - min))); } }
 </script>
 
-<div class="k" role="slider" tabindex="0" aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={shown} aria-valuetext={fmt(shown)}
+<div class={['k', { on: live !== null }]} role="slider" tabindex="0" aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={shown} aria-valuetext={fmt(shown)}
   onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}>
   <svg viewBox="0 0 64 64" aria-hidden="true">
     <path d="M14.3 49.7A25 25 0 1 1 49.7 49.7" pathLength="100" class="rail" /><path d="M14.3 49.7A25 25 0 1 1 49.7 49.7" pathLength="100" class="arc" stroke-dasharray="{pos * 100} 200" />
-    <circle cx="32" cy="32" r="19" /><path d="M32 14v11" class="tip" transform="rotate({-135 + pos * 270} 32 32)" />
+    <circle cx="32" cy="32" r="19" /><path d="M32 14v11" class="tip" style="transform:rotate({-135 + pos * 270}deg)" />
   </svg>
   <span>{label}</span><b>{fmt(shown)}</b>
 </div>
 
 <style>
   .k { display: grid; justify-items: center; width: 74px; touch-action: none; cursor: ns-resize; line-height: 1.15; }
-  svg { width: 60px; height: 56px; }
+  svg { width: 60px; height: 56px; transition: transform .16s cubic-bezier(.3, 1.4, .6, 1); } .on svg { transform: scale(1.14); } .on b { opacity: 1; font-weight: 800; }
+  .arc { transition: stroke-dasharray .2s cubic-bezier(.2, .8, .2, 1); } .tip { transition: transform .2s cubic-bezier(.2, .8, .2, 1); } .on .arc, .on .tip { transition: none; }
   path { fill: none; stroke-width: 4; } .rail { stroke: var(--rail, #0005); } .arc { stroke: var(--arc, currentColor); }
-  circle { fill: var(--cap, #0f1b1c); } .tip { stroke: var(--tipc, #edf1ec); stroke-width: 4.5; }
+  circle { fill: var(--cap, #0f1b1c); } .tip { transform-origin: 32px 32px; stroke: var(--tipc, #edf1ec); stroke-width: 4.5; }
   span { font: 700 13px var(--f); font-stretch: 82%; letter-spacing: .01em; white-space: nowrap; } b { font: 600 14px var(--f); font-stretch: 82%; font-variant-numeric: tabular-nums; opacity: .85; white-space: nowrap; }
 </style>

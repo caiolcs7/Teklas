@@ -13,6 +13,8 @@ export function initTables(sr: number): void {
 }
 const tanh = (x: number) => (x > 3 ? 1 : x < -3 ? -1 : (x * (27 + x * x)) / (27 + 9 * x * x));
 const TAU = 2 * Math.PI, MAXU = 7;
+/** formantes: fechada, aberta, 1/Q e ganho */
+const VOW = [330, 780, 2350], VOA = [780, 1250, 2650], VOQ = [0.16, 0.13, 0.09], VOG = [0.5, 0.42, 0.24];
 
 /** Uma voz de síntese subtrativa: uníssono estéreo, segundo oscilador, sub, ruído e filtro ladder saturado. */
 export class Va {
@@ -21,14 +23,14 @@ export class Va {
   private p: VaPatch | null = null; private c: SynthCfg | null = null;
   private ph = new Float64Array(MAXU * 2 + 1); private dt = new Float64Array(MAXU * 2 + 1);
   private freq = 0; private target = 0; private glideK = 1; private lp = new Float64Array(8);
-  private a = 0; private aStage = 0; private f = 0; private fStage = 0; private t = 0; private lfo = 0; private drift = 0; private dph = 0; private vel = 1; private amp = 1; private seed = 1; private rel = 0; private cut = 0; private dcL = 0; private dcR = 0;
+  private a = 0; private aStage = 0; private f = 0; private fStage = 0; private t = 0; private lfo = 0; private drift = 0; private dph = 0; private vel = 1; private amp = 1; private seed = 1; private rel = 0; private cut = 0; private dcL = 0; private dcR = 0; private bend = 0; private bp = new Float64Array(6); private bg = new Float64Array(3);
   constructor(private sr: number) {}
 
   start(p: VaPatch, c: SynthCfg, note: number, vel: number, gain: number, from: number | null): void {
-    initTables(this.sr); this.p = p; this.c = c; this.vel = vel; this.amp = gain; this.t = 0; this.a = this.f = 0; this.aStage = this.fStage = 0; this.rel = 0; this.lp.fill(0); this.dcL = this.dcR = 0;
+    initTables(this.sr); this.p = p; this.c = c; this.vel = vel; this.amp = gain; this.t = 0; this.a = this.f = 0; this.aStage = this.fStage = 0; this.rel = 0; this.lp.fill(0); this.dcL = this.dcR = 0; this.bp.fill(0); this.bend = -p.scoop * (0.35 + 0.65 * vel);
     for (let i = 0; i < this.ph.length; i++) { this.seed = (this.seed * 16807 + 7) % 2147483647; this.ph[i] = p.sync ? 0 : (this.seed / 2147483647) * N; }
     this.lfo = this.ph[0] / N; this.dph = this.ph[1] / N;
-    this.target = 440 * 2 ** ((note - 69) / 12); this.freq = from ?? this.target; this.setGlide(); this.cut = 0;
+    this.target = 440 * 2 ** ((note - 69) / 12); this.freq = p.scoop ? this.target : (from ?? this.target); this.setGlide(); this.cut = 0;
   }
   private setGlide(): void { const g = Math.min(1, this.p!.glide + this.c!.glide); this.glideK = g > 0.001 ? 1 - Math.exp(-1 / ((0.012 + g * g * 0.35) * (this.sr / 16))) : 1; }
   /** legato: muda de nota deslizando, sem reatacar */
@@ -41,16 +43,17 @@ export class Va {
   render(L: Float32Array, R: Float32Array, from: number, to: number): number {
     const p = this.p!, c = this.c!, { sr, ph, dt, lp } = this, u = Va.lite ? Math.min(2, p.uni) : p.uni, w = N / sr; let pk = 0;
     const at = 1 / (Math.max(0.002, p.a + c.attack) * sr), dk = 1 - Math.exp(-1 / (p.d * sr * 0.4)), rk = 1 - Math.exp(-1 / (Math.max(0.03, p.r * (0.25 + c.release * 1.5)) * sr * 0.22)), fa = 1 / (Math.max(0.001, p.fa) * sr), fd = 1 - Math.exp(-1 / (p.fd * sr * 0.4)), sk = 1 / (0.005 * sr);
-    const ug = 0.9 / Math.sqrt(u), res = Math.min(3.9, (p.res + c.reso) * 4), poles = p.poles === 2 ? 2 : 4, dr = p.drive, comp = 1 / (0.55 + dr * 0.45), noise = p.noise;
+    const ug = 0.9 / Math.sqrt(u), res = Math.min(3.9, (p.res + c.reso) * 4), poles = p.poles === 2 ? 2 : 4, dr = p.drive, comp = 1 / (0.55 + dr * 0.45), noise = p.noise, bk = Math.exp(-16 / (0.045 * sr)), bp = this.bp, bg = this.bg, talk = p.talk;
     let g = this.cut, dg = 0, table = SAW[0], table2 = SAW[0], subInc = 0;
     for (let i = from; i < to; i++) {
       if ((i & 15) === 0 || i === from) { // controle a cada 16 amostras, com rampa no corte
-        this.freq += (this.target - this.freq) * this.glideK; this.t += 16 / sr; this.lfo += (p.vibRate * 16) / sr; this.dph += (0.23 * 16) / sr;
-        const vib = Math.min(1, Math.max(0, this.t - p.vibDelay) / 0.5) * (p.vib + c.vibrato * 45) * Math.sin(TAU * this.lfo), hz = this.freq * 2 ** ((vib + 1.6 * Math.sin(TAU * this.dph)) / 1200);
+        this.freq += (this.target - this.freq) * this.glideK; this.t += 16 / sr; this.lfo += (p.vibRate * 16) / sr; this.dph += (0.23 * 16) / sr; this.bend *= bk; if (this.bend > -0.05) this.bend = 0;
+        const vib = Math.min(1, Math.max(0, this.t - p.vibDelay) / 0.5) * (p.vib + c.vibrato * 45) * Math.sin(TAU * this.lfo), hz = this.freq * 2 ** ((vib + this.bend + 1.6 * Math.sin(TAU * this.dph)) / 1200);
         const f2 = hz * 2 ** (p.semi / 12); table = SAW[Math.max(0, Math.min(10, Math.ceil(Math.log2(hz / 20)) - 0))]; table2 = SAW[Math.max(0, Math.min(10, Math.ceil(Math.log2(f2 / 20))))];
         for (let k = 0; k < u; k++) { const x = u > 1 ? (2 * k) / (u - 1) - 1 : 0; dt[k] = hz * 2 ** ((Math.sign(x) * Math.abs(x) ** 1.2 * p.det) / 1200) * w; dt[MAXU + k] = f2 * 2 ** ((p.fine - Math.sign(x) * Math.abs(x) ** 1.2 * p.det * 0.8) / 1200) * w; }
         subInc = hz * 0.5 * w;
-        const slow = p.lfoCut * Math.sin(TAU * this.lfo * (p.lfoRate / p.vibRate)), oct = p.cut + c.cutoff * 4 + p.env * this.f * (0.55 + 0.45 * this.vel) + p.velCut * (this.vel - 0.7) * 2 + ((Math.log2(hz / 261.6)) * p.track) + slow, fc = Math.min(sr * 0.42, 1000 * 2 ** oct), tg = Math.tan((Math.PI * Math.max(25, fc)) / sr);
+        const slow = p.lfoCut * Math.sin(TAU * this.lfo * (p.lfoRate / p.vibRate)), oct = p.cut + c.cutoff * 4 + p.env * this.f * (0.55 + 0.45 * this.vel) + p.velCut * (this.vel - 0.7) * 2 + ((Math.log2(hz / 261.6)) * p.track) + slow + vib * p.scoop * 6e-5, fc = Math.min(sr * 0.42, 1000 * 2 ** oct), tg = Math.tan((Math.PI * Math.max(25, fc)) / sr);
+        if (talk) { const m = Math.min(1, this.f * (0.5 + 0.6 * this.vel) + c.cutoff * 0.5 + vib * 0.003); for (let k = 0; k < 3; k++) bg[k] = Math.tan((Math.PI * VOW[k] * (VOA[k] / VOW[k]) ** Math.max(0, m)) / sr); }
         if (g === 0) g = tg; dg = (tg - g) / 16;
       }
       g += dg;
@@ -74,6 +77,10 @@ export class Va {
         const b = q * 4, S = A * (G * G * G * lp[b] + G * G * lp[b + 1] + G * lp[b + 2] + lp[b + 3]); let x = (q ? r : l) * dr * (1 + res * 0.3); x = tanh((x - res * tanh(S)) / (1 + res * G4)); let y = x, two = 0;
         for (let k = 0; k < 4; k++) { const v = (y - lp[b + k]) * G; y = v + lp[b + k]; lp[b + k] = y + v; if (k === 1) two = y; }
         if (q) r = poles === 2 ? two : y; else l = poles === 2 ? two : y;
+      }
+      if (talk) { // três formantes em paralelo (SVF passa-banda), de "u" para "a"
+        const x = (l + r) * 0.5; let v = x * 0.12; for (let k = 0; k < 3; k++) { const w = bg[k], q = VOQ[k], h = (x - (q + w) * bp[k * 2] - bp[k * 2 + 1]) / (1 + w * (w + q)), b = w * h + bp[k * 2], z = w * b + bp[k * 2 + 1]; bp[k * 2] = w * h + b; bp[k * 2 + 1] = w * b + z; v += b * VOG[k]; }
+        l += (v - l) * talk; r += (v - r) * talk;
       }
       const e = this.a * this.amp * comp; l *= e; r *= e; this.dcL += (l - this.dcL) * 0.001; this.dcR += (r - this.dcR) * 0.001; l -= this.dcL; r -= this.dcR;
       L[i] += l; R[i] += r; const m = l < 0 ? -l : l; if (m > pk) pk = m;
