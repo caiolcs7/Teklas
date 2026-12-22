@@ -1,6 +1,6 @@
 export type Eq = { body: number; mud: number; pres: number; air: number };
 export type Instrument = {
-  name: string; group: 'Pianos' | 'E. Pianos' | 'Órgãos' | 'Strings' | 'Pads' | 'Leads' | 'Synths' | 'Baixo e guitarra' | 'Sinos';
+  name: string; group: 'Pianos' | 'E. Pianos' | 'Órgãos' | 'Strings' | 'Pads' | 'Leads' | 'Synths' | 'Baixo e guitarra' | 'Sinos' | 'Bateria';
   /** abafador de piano: release por tecla e agudos livres; senão, release fixo em segundos */
   release: 'piano' | number;
   /** faixa de dinâmica em dB (0 = volume não depende da força) */
@@ -10,6 +10,10 @@ export type Instrument = {
   color: number;
   /** passa pela caixa de guitarra depois do drive */
   cab?: boolean;
+  /** palhetada: notas de um acorde entram uma após a outra, neste intervalo em s (a primeira é imediata) */
+  strum?: number;
+  /** bateria: 12 peças a partir de C; `hat` = [fechado, aberto] */
+  kit?: { pads: string[]; hat: [number, number] };
 };
 const flat: Eq = { body: 0, mud: 0, pres: 0, air: 0 };
 const E = (body: number, mud: number, pres: number, air: number): Eq => ({ body, mud, pres, air });
@@ -48,8 +52,15 @@ export const INSTRUMENTS: Record<string, Instrument> = {
   pluck: { name: 'Pluck', group: 'Synths', release: 0.8, dyn: 16, eq: flat, gain: 0.8, color: 0 },
   baixo: { name: 'Electric Bass', group: 'Baixo e guitarra', release: 0.09, dyn: 14, eq: E(3, -5, 9, 6), gain: 1.15, color: 0.8 },
   'baixo-synth': { name: 'Synth Bass', group: 'Baixo e guitarra', release: 0.12, dyn: 12, eq: flat, gain: 0.6, color: 0 },
-  guitarra: { name: 'Electric Guitar', group: 'Baixo e guitarra', release: 0.14, dyn: 14, eq: E(3, 0, 2, 2), gain: 0.75, color: 0.8, cab: true },
+  guitarra: { name: 'Electric Guitar', group: 'Baixo e guitarra', release: 0.1, dyn: 16, eq: E(0, -2, 1, 0), gain: 0.42, color: 0.9, cab: true, strum: 0.009 },
+  'bateria-louvor': { name: 'Worship Kit', group: 'Bateria', release: 1, dyn: 26, eq: flat, gain: 1, color: 0, kit: { pads: ['Kick', 'Cross-stick', 'Snare', 'Claps', 'Floor tom', 'Tom 2', 'Tom 1', 'Hi-hat', 'Hat aberto', 'Ride', 'Crash', 'Swell'], hat: [7, 8] } },
+  'bateria-suave': { name: 'Mallet Kit', group: 'Bateria', release: 1, dyn: 24, eq: flat, gain: 1, color: 0, kit: { pads: ['Kick macio', 'Cross-stick', 'Vassourinha', 'Pandeirola', 'Surdo feltro', 'Tom 2 feltro', 'Tom 1 feltro', 'Shaker 1', 'Shaker 2', 'Prato feltro', 'Carrilhão', 'Swell longo'], hat: [-1, -1] } },
+  'bateria-eletronica': { name: 'Electronic Kit', group: 'Bateria', release: 1, dyn: 20, eq: flat, gain: 1, color: 0, kit: { pads: ['Kick', 'Sub drop', 'Snare', 'Clap', 'Snap', 'Tom grave', 'Tom agudo', 'Hi-hat', 'Hat aberto', 'Impacto', 'Riser', 'Reverse'], hat: [7, 8] } },
   sinos: { name: 'Bells', group: 'Sinos', release: 2.2, dyn: 18, eq: E(-3, -1, 0, 0), gain: 0.9, color: 0.9 },
   tubulares: { name: 'Tubular Bells', group: 'Sinos', release: 2.6, dyn: 18, eq: flat, gain: 1, color: 0.8 },
 };
-export const GROUPS = ['Pianos', 'E. Pianos', 'Órgãos', 'Strings', 'Pads', 'Leads', 'Synths', 'Baixo e guitarra', 'Sinos'] as const;
+export const GROUPS = ['Pianos', 'E. Pianos', 'Órgãos', 'Strings', 'Pads', 'Leads', 'Synths', 'Baixo e guitarra', 'Sinos', 'Bateria'] as const;
+/** famílias que acompanham o bend; piano, órgão, sino e bateria ficam firmes */
+const BENDS = new Set<string>(['Strings', 'Pads', 'Leads', 'Synths', 'Baixo e guitarra']);
+export const canBend = (id: string): boolean => BENDS.has(INSTRUMENTS[id]?.group);
+export const KITS = Object.keys(INSTRUMENTS).filter((i) => INSTRUMENTS[i].kit);

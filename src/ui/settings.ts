@@ -1,3 +1,4 @@
+import type { Eq } from '../core/instruments';
 import type { Quality } from '../samples/manifest';
 
 export type Settings = { quality: 'auto' | Quality; lowLatency: boolean; precise: boolean; mono: boolean };
@@ -11,7 +12,19 @@ export function saveSettings(s: Settings): void {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* sem armazenamento */ }
 }
 
-export type PadCfg = { sound: string; vol: number; tone: number; reverb: number; fade: number };
-export const PAD_SOUNDS: [string, string][] = [['warm', 'Warm'], ['shimmer', 'Shimmer'], ['strings', 'Strings'], ['piano', 'Piano'], ['air', 'Air']];
-export function loadPads(): PadCfg { const d: PadCfg = { sound: 'warm', vol: 0.65, tone: 0, reverb: 0.2, fade: 3 }; try { return { ...d, ...JSON.parse(localStorage.getItem('teklas:pads') ?? '{}') }; } catch { return d; } }
+export type PadCfg = { sound: string; vol: number; tone: number; reverb: number; fade: number; use: PadUse };
+/** lugar do pad na mixagem: sozinho, com a banda, ou por baixo da fala */
+export type PadUse = 'full' | 'band' | 'speech';
+export const PAD_USES: [PadUse, string][] = [['full', 'Sozinho'], ['band', 'Com banda'], ['speech', 'Pregação']];
+export const PAD_EQ: Record<PadUse, Eq> = {
+  full: { body: 0, mud: 0, pres: 0, air: 0 },
+  band: { body: -13, mud: -4, pres: 1.5, air: 3 }, // abre espaço para baixo e bumbo
+  speech: { body: 1, mud: -2, pres: -8, air: -5 }, // livra a região que faz a fala ser entendida
+};
+export const PAD_SOUNDS: [string, string][] = [['warm', 'Warm'], ['shimmer', 'Shimmer'], ['strings', 'Strings'], ['piano', 'Piano'], ['air', 'Air'], ['guitar', 'Guitar'], ['foundation', 'Foundation']];
+export function loadPads(): PadCfg { const d: PadCfg = { sound: 'warm', vol: 0.65, tone: 0, reverb: 0.2, fade: 3, use: 'full' }; try { return { ...d, ...JSON.parse(localStorage.getItem('teklas:pads') ?? '{}') }; } catch { return d; } }
 export function savePads(p: PadCfg): void { try { localStorage.setItem('teklas:pads', JSON.stringify(p)); } catch { /* sem armazenamento */ } }
+
+export type DrumCfg = { kit: string; vol: number; reverb: number; keys: boolean };
+export function loadDrums(): DrumCfg { const d: DrumCfg = { kit: 'bateria-louvor', vol: 0.8, reverb: 0.15, keys: false }; try { return { ...d, ...JSON.parse(localStorage.getItem('teklas:drums') ?? '{}') }; } catch { return d; } }
+export function saveDrums(p: DrumCfg): void { try { localStorage.setItem('teklas:drums', JSON.stringify(p)); } catch { /* sem armazenamento */ } }

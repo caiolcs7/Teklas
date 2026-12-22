@@ -13,10 +13,12 @@ Todos podem ser redistribuídos dentro do app. Os créditos aparecem em Ajustes.
 | DX Piano | TX81Z, Versilian Community Sample Library | CC0 |
 | Pipe Organ, Pipe Flutes | Versilian Community Sample Library | CC0 |
 | String Section, Harp | VSCO 2 Community Edition | CC0 |
-| Frozen Piano, Frozen Strings, Shimmer Pad, Air Voices e pads contínuos | Headroom Piano, VSCO 2 CE e VCSL esticados (scripts/build-pads.ts) | CC BY 4.0 e CC0 |
+| Frozen Piano, Frozen Strings, Shimmer Pad, Air Voices e pads contínuos | Headroom Piano, VSCO 2 CE, VCSL e Black And Green Guitars esticados (scripts/build-pads.ts) | CC BY 4.0 e CC0 |
 | Bells, Tubular Bells | VCSL: Hand Chimes, Glockenspiel, Tubular Bells 2 | CC0 |
 | Electric Bass | Black And Blue Basses, Karoryfer Samples | CC0 |
 | Electric Guitar | Black And Green Guitars (Gretsch Anniversary), Karoryfer Samples | CC0 |
+| Worship Kit, Mallet Kit | Big Rusty Drums, Karoryfer Samples; palmas, pratos, pandeirola, shaker e carrilhão da VCSL (scripts/build-drums.ts) | CC0 |
+| Electronic Kit | Síntese própria, com camadas das duas bibliotecas acima | do projeto e CC0 |
 | Órgãos B3 | Síntese própria renderizada (scripts/synth.ts) | do projeto |
 | Leads, Analog Pad, PWM Pad, Analog Strings, Synth Brass, Pluck, Synth Bass | Síntese própria em tempo real (src/audio/va.ts) | do projeto |
 
@@ -28,4 +30,5 @@ Descartada: Sonatina Symphonic Orchestra. O próprio autor diz não conhecer a o
 1. Clonar as bibliotecas em `work/src` (jlearman.jRhodes3d, GregSullivan.E-Pianos, upright-piano-KW, VCSL, VSCO-2-CE, BengtNilsson.HeadroomPiano).
 2. `npx vite-node scripts/build-library.ts work/src [timbre...]`
 3. Pads (depois do timbre `cordas`): `npx vite-node scripts/build-pads.ts work/src pads`, `... drones` e `... join`.
-4. Conferir: `npx vite-node tools/measure-mix.ts [preset...]`, `tools/measure-mix.ts teclas` e `tools/measure-loops.ts`.
+4. Bateria (clonar karoryfer.big-rusty-drums): `npx vite-node scripts/build-drums.ts work/src [kit...]`. Nos clones da Karoryfer, antes do checkout: `echo '* -text' > .git/info/attributes`; o .gitattributes deles corrompe os WAV.
+5. Conferir: `npx vite-node tools/measure-mix.ts [preset...]`, `tools/measure-mix.ts teclas` e `tools/measure-loops.ts`.

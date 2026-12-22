@@ -1,9 +1,15 @@
 <script lang="ts">
   import { keyRects, type KeyRect } from './keyboard-geom';
   import type { Preset } from '../core/types';
+  import { bendOf } from '../core/bend';
   import { LAYER_COLORS } from '../core/preset';
 
-  let { notes, preset }: { notes: number[]; preset: Preset } = $props();
+  let { notes, preset, drums = false }: { notes: number[]; preset: Preset; drums?: boolean } = $props();
+  /** teclas de comando: bend em ocre, bateria em azul */
+  function mark(n: number): [string, string] | null {
+    if (drums && n >= 36 && n < 48) return ['#a7ccd6', ''];
+    const b = preset.bend.keys ? bendOf(n, drums) : null; return b === null ? null : ['#e3a83b', b === 'vib' ? '' : { '-2': '−1', '1': '+½', '2': '+1' }[String(b)] ?? ''];
+  }
   let canvas: HTMLCanvasElement;
   let rects: KeyRect[] = [];
   let w = 0, h = 0, dpr = 1, raf = 0;
@@ -30,16 +36,17 @@
     c.clearRect(0, 0, w, h);
     const band = 6, kh = h - band;
     for (const k of rects) {
-      const col = zoneColor(k.note) ?? LAYER_COLORS[0];
+      const mk = mark(k.note), col = mk ? '#e3242f' : zoneColor(k.note) ?? LAYER_COLORS[0];
       const lit = on.has(k.note), g = glow.get(k.note) ?? 0;
       const y = band + g * 3; // tecla pressionada desce
       if (!k.black) {
         c.fillStyle = preset.zones.length ? col : '#35494a'; c.fillRect(k.x, 0, k.w, band - 2);
-        c.fillStyle = '#edf1ec'; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); c.globalAlpha = 1; }
+        c.fillStyle = mk ? mk[0] : '#edf1ec'; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); c.globalAlpha = 1; }
+        if (mk?.[1]) { c.fillStyle = '#0f1b1c'; c.font = `800 ${Math.min(15, k.w * 0.62)}px 'Archivo Variable', sans-serif`; c.textAlign = 'center'; c.fillText(mk[1], k.x + k.w / 2, h - 10); }
         if (!lit) { c.fillStyle = '#b9c4c1'; c.fillRect(k.x + 0.5, h - 4, k.w - 1.5, 4); }
       } else {
         c.fillStyle = '#0f1b1c'; c.fillRect(k.x - 1, band, k.w + 2, k.h - band + 1);
-        c.fillStyle = '#22282a'; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); c.globalAlpha = 1; }
+        c.fillStyle = mk ? (mk[0] === '#e3a83b' ? '#8a5f14' : '#4d7480') : '#22282a'; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); c.globalAlpha = 1; }
       }
     }
     if (glow.size > on.size) { last = t; schedule(); } else last = 0;
@@ -57,7 +64,7 @@
     ro.observe(canvas);
     return () => { ro.disconnect(); cancelAnimationFrame(raf); };
   });
-  $effect(() => { void notes; void preset; schedule(); });
+  $effect(() => { void notes; void preset; void drums; schedule(); });
 </script>
 
 <canvas bind:this={canvas} class="kb" data-testid="keyboard" aria-label="Teclado virtual"></canvas>

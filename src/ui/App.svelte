@@ -6,6 +6,9 @@
   import Knob from './Knob.svelte';
   import Pedal from './Pedal.svelte';
   import Pads from './Pads.svelte';
+  import Drums from './Drums.svelte';
+  import Bend from './Bend.svelte';
+  import { bendMsg, bendOf } from '../core/bend';
   import Glyph, { FAMILY } from './Glyph.svelte';
   import Strings from './Strings.svelte';
   import Seg from './Seg.svelte';
@@ -13,7 +16,7 @@
   import { MidiService, browserMidiAccess, type MidiStatus } from '../midi/midi-service';
   import { PresetStore } from '../store/preset-store';
   import { Library, pickQuality } from '../samples/sample-loader';
-  import { GROUPS, INSTRUMENTS } from '../core/instruments';
+  import { canBend, GROUPS, INSTRUMENTS, KITS } from '../core/instruments';
   import { VA } from '../core/va-patches';
   import { Reverb } from '../audio/reverb';
   import { defaultFx, defaultLayer, defaultPreset, defaultSynth, BEATS, delaySecs, LAYER_COLORS, validatePreset } from '../core/preset';
@@ -21,7 +24,7 @@
   import { parseMidi, route } from '../core/router';
   import { FACTORY } from '../core/factory';
   import type { ArpMode, Beat, DelayTime, Layer, LayerFx, Preset, SpaceType, SynthCfg, VelocityCurve } from '../core/types';
-  import { loadPads, loadSettings, PAD_SOUNDS, savePads, saveSettings, type Settings } from './settings';
+  import { loadDrums, loadPads, loadSettings, PAD_EQ, PAD_SOUNDS, PAD_USES, saveDrums, savePads, saveSettings, type Settings } from './settings';
 
   const NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   const noteName = (n: number) => `${NOTE[n % 12]}${Math.floor(n / 12) - 1}`;
@@ -41,7 +44,7 @@
   let learning = $state(false);
   let credits = $state<string[]>([]);
   let loadError = $state('');
-  let tab = $state<'presets' | 'layers' | 'fx' | 'arp' | 'pads'>('presets');
+  let tab = $state<'presets' | 'layers' | 'fx' | 'arp' | 'pads' | 'drums'>('presets');
   let config = $state(false);
   let drops = $state(0);
   let naming = $state(false);
@@ -78,14 +81,19 @@
     const KEY = 'teklas:factory', OLD = ['palco', 'igreja', 'banda', 'oracao', 'piano-pad', 'piano-cordas', 'rhodes', 'rhodes-balada', 'wurli', 'dx', 'orgao-louvor', 'orgao-gospel', 'orgao-tubos', 'adoracao', 'coral', 'cordas', 'metais', 'solo', 'sinos', 'harpa', 'default'];
     let done = ''; try { done = localStorage.getItem(KEY) ?? ''; } catch { /* sem armazenamento */ }
     const have = await store.list();
-    if (done !== '4') {
-      // três presets foram refeitos: se você mexeu neles, a sua versão continua, com "(seu)" no nome
-      const hash = (s: string) => { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x; }, REDONE: Record<string, number> = { 'worship-piano': 1260706348, 'gospel-lead': 3720013231, bells: 1964818320 };
-      if (done === '3') for (const p of have) if (p.id in REDONE) { if (hash(JSON.stringify(validatePreset(p))) !== REDONE[p.id]) await store.save({ ...p, id: crypto.randomUUID(), name: `${p.name} (seu)` }); await store.remove(p.id); }
+    if (done !== '5') {
+      // presets refeitos, por versão instalada: se você mexeu num deles, a sua versão continua, com "(seu)" no nome
+      const hash = (s: string) => { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x; };
+      const REDONE: Record<string, Record<string, number>> = {
+        '3': { 'worship-piano': 2776152293, 'gospel-lead': 3472858214, 'bells': 222612313, 'rock-lead': 497541229, 'whistle-lead': 701049877 },
+        '4': { 'gospel-lead': 2992375285, 'fusion-lead': 666794691, 'talk-lead': 492235008, 'rock-lead': 497541229, 'whistle-lead': 701049877, 'guitar': 2492079029 },
+      }, redone = REDONE[done] ?? {}, old = !!done && done < '3';
+      for (const p of have) if (p.id in redone) { if (hash(JSON.stringify(validatePreset(p))) !== redone[p.id]) await store.save({ ...p, id: crypto.randomUUID(), name: `${p.name} (seu)` }); await store.remove(p.id); }
       // os presets de fábrica antigos saem (os sons foram refeitos); os que você salvou com outro nome ficam
-      if (done && done < '3') for (const p of have) if (OLD.includes(p.id)) await store.remove(p.id);
-      for (const f of FACTORY) if ((done && done < '3' && OLD.includes(f.id)) || (done === '3' && f.id in REDONE) || !have.some((p) => p.id === f.id)) await store.save(f);
-      try { localStorage.setItem(KEY, '4'); } catch { /* sem armazenamento */ }
+      if (old) for (const p of have) if (OLD.includes(p.id)) await store.remove(p.id);
+      const kept = new Set(have.map((p) => p.id));
+      for (const f of FACTORY) if ((old && OLD.includes(f.id)) || !kept.has(f.id) || f.id in redone) await store.save(f);
+      try { localStorage.setItem(KEY, '5'); } catch { /* sem armazenamento */ }
     }
     presets = await listed();
     if (!presets.length) presets = FACTORY.map((f) => structuredClone(f));
@@ -94,7 +102,7 @@
   function commit(p: Preset) {
     preset = validatePreset(p);
     const s = snap();
-    lib?.pin(instOf(s));
+    pinAll(s);
     engine?.setPreset(s);
     // debounce por preset: trocar de preset grava na hora o que estava pendente do anterior
     if (pending && pending.id !== s.id) flush();
@@ -127,7 +135,7 @@
       if (pending) flush();
       const at = (id: string) => presets.findIndex((q) => q.id === id); nameDir = at(next.id) >= at(preset.id) ? 1 : -1;
       preset = next; sel = 0; picking = null;
-      lib?.pin(instOf(next));
+      pinAll(next);
       engine?.setPreset(snap());
       store.setLast(next.id);        // sem regravar nem recarregar a lista durante a música
     });
@@ -185,7 +193,7 @@
   // pads contínuos: independentes do preset, seguem tocando na troca de timbre
   const pads = $state(loadPads());
   let padKey = $state<number | null>(null), padWait = $state<number | null>(null);
-  function sendPad() { const f = defaultFx(); engine?.drone(padKey === null ? null : `drone:${pads.sound}:${padKey}`, pads.vol, { ...f, eq: { low: 0, mid: 0, high: pads.tone }, reverb: pads.reverb }, pads.fade); savePads($state.snapshot(pads)); }
+  function sendPad() { const f = defaultFx(); engine?.drone(padKey === null ? null : `drone:${pads.sound}:${padKey}`, pads.vol, { ...f, eq: { low: 0, mid: 0, high: pads.tone }, reverb: pads.reverb }, pads.fade, PAD_EQ[pads.use]); savePads($state.snapshot(pads)); }
   async function padPress(k: number) {
     if (padWait === k) { padWait = null; return; }
     if (padKey === k) { padKey = null; padWait = null; sendPad(); return; }
@@ -197,16 +205,26 @@
   }
   function padSound(v: string) { pads.sound = v; if (padKey !== null) void padLoad(padKey); else savePads($state.snapshot(pads)); }
 
+  // bateria: independente do preset; o kit só é carregado quando você abre a aba ou liga as teclas
+  const drums = $state(loadDrums());
+  let drumReady = $state(false), flash = $state({ pad: 0, v: 0, n: 0 });
+  function sendDrums() { engine?.drums(drums.kit, drums.vol, { ...defaultFx(), reverb: drums.reverb }, drums.keys); saveDrums($state.snapshot(drums)); }
+  async function loadKit() { if (!lib) return; const k = drums.kit; drumReady = lib.isReady([k]); sendDrums(); pinAll(snap()); try { await lib.ensure([k]); if (k === drums.kit) drumReady = true; } catch (e) { loadError = e instanceof Error ? e.message : String(e); } }
+  const pinAll = (p: Preset) => lib?.pin([...instOf(p), ...(drums.keys || drumReady || tab === 'drums' ? [drums.kit] : [])]);
+  function hit(pad: number, vel: number) { if (engine?.suspended) activate(); engine?.hit(pad, vel); flash = { pad, v: vel / 127, n: flash.n + 1 }; lastNote = performance.now(); }
+  /** a fita aparece nos presets de solo, sintetizador e guitarra */
+  const showBend = $derived(preset.layers.some((l) => canBend(l.instrument) && !['Pads', 'Strings'].includes(INSTRUMENTS[l.instrument].group)));
+
   /** família de um preset: a do primeiro som */
   const famOf = (p: Preset) => INSTRUMENTS[p.layers[0].instrument]?.group ?? 'Pianos';
   let family = $state<(typeof GROUPS)[number] | null>(null);
   const shownPresets = $derived(family ? presets.filter((p) => famOf(p) === family) : presets), families = $derived(GROUPS.filter((g) => presets.some((p) => famOf(p) === g)));
-  const TABS = [['presets', 'Presets'], ['layers', 'Layers'], ['fx', 'Effects'], ['arp', 'Arp'], ['pads', 'Pads']] as const;
+  const TABS = [['presets', 'Presets'], ['layers', 'Layers'], ['fx', 'Effects'], ['arp', 'Arp'], ['pads', 'Pads'], ['drums', 'Drums']] as const;
   /** sentido do movimento: a tela e o nome entram do lado para onde você foi */
   let mainEl: HTMLDivElement;
   $effect(() => { void tab; void config; void picking; void family; mainEl.scrollTop = 0; });
   let dir = $state(1), nameDir = $state(1);
-  function openTab(k: typeof tab) { const at = (x: string) => TABS.findIndex((t) => t[0] === x); dir = at(k) >= at(tab) ? 1 : -1; tab = k; config = false; picking = null; }
+  function openTab(k: typeof tab) { const at = (x: string) => TABS.findIndex((t) => t[0] === x); dir = at(k) >= at(tab) ? 1 : -1; tab = k; config = false; picking = null; if (k === 'drums') void loadKit(); }
 
   let taps: number[] = [];
   function tap() {
@@ -214,6 +232,8 @@
     if (taps.length > 2) commit({ ...snap(), bpm: Math.round(60000 / ((t - taps[0]) / (taps.length - 1))) });
   }
 
+  let keyBend = false;
+  const bend = (x: number) => engine?.sendMidi(bendMsg(x));
   let lastNote = 0;
   function onMidi(d: Uint8Array, ts: number) {
     engine?.sendMidi(d, ts);
@@ -221,6 +241,8 @@
     if (engine?.suspended) activate();
     const ev = parseMidi(d);
     if (ev?.type !== 'noteon') return;
+    if (drums.keys && ev.note >= 36 && ev.note < 48) { flash = { pad: ev.note - 36, v: ev.vel / 127, n: flash.n + 1 }; return; }
+    if (preset.bend.keys && bendOf(ev.note, drums.keys) !== null) return;
     if (learning) { learning = false; commit(addSplit(snap(), ev.note)); return; }
     for (const t of route(preset, ev.note, ev.vel)) {
       const i = preset.layers.findIndex((l) => l.id === t.layerId);
@@ -249,6 +271,7 @@
     l.onProgress = (i, p) => { if (part.has(i)) { part.set(i, p); let s = 0; for (const v of part.values()) s += v; progress = s / part.size; } };
     l.pin(now);
     try { if (now.length) await l.full(now); progress = 1; credits = l.credits(); } catch (e) { loadError = e instanceof Error ? e.message : String(e); return; }
+    if (drums.keys) await loadKit(); else sendDrums();
     for (const p of presets) { if (!l.room) break; await l.full(instOf(p)).catch(() => {}); }
     credits = l.credits();
     void l.prefetch([...Object.keys(INSTRUMENTS).filter((i) => !(i in VA)), 'drone'], (p) => (offline = p), () => performance.now() - lastNote > 3000);
@@ -260,11 +283,16 @@
       if (e.code === 'Space' && !typing) { e.preventDefault(); panic(); }
       const pk = typing || e.ctrlKey || e.metaKey || e.altKey ? -1 : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='].indexOf(e.key);
       if (pk >= 0 && !e.repeat) void padPress(pk);
+      const dk = tab !== 'drums' || typing || e.ctrlKey || e.metaKey || e.altKey ? -1 : 'qwerasdfzxcv'.indexOf(e.key.toLowerCase());
+      if (dk >= 0 && e.key.length === 1 && !e.repeat) hit(dk, 105);
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && showBend && !e.repeat && !(e.target instanceof HTMLElement && e.target.closest('input, select, [role=slider]'))) { e.preventDefault(); bend(e.key === 'ArrowUp' ? 1 : -1); keyBend = true; }
       if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !typing && presets.length > 1 && !(e.target instanceof HTMLInputElement)) {
         const i = presets.findIndex((p) => p.id === preset.id);
         choose(presets[(i + (e.key === 'ArrowRight' ? 1 : presets.length - 1)) % presets.length]);
       }
     };
+    const offKey = (e: KeyboardEvent) => { if (keyBend && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { keyBend = false; bend(0); } };
+    addEventListener('keyup', offKey);
     const onVis = () => { if (document.visibilityState === 'visible' && !needsTap) requestWake(); };
     addEventListener('keydown', onKey);
     // o navegador exige um primeiro gesto para liberar som: qualquer toque ou tecla serve
@@ -289,7 +317,7 @@
       connectMidi();
       await loadSounds();
     })().catch((e) => (loadError = String(e?.message ?? e)));
-    return () => { for (const t of ['pointerdown', 'pointerup', 'keydown'] as const) removeEventListener(t, wakeUp, true); removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVis); clearInterval(timer); };
+    return () => { for (const t of ['pointerdown', 'pointerup', 'keydown'] as const) removeEventListener(t, wakeUp, true); removeEventListener('keydown', onKey); removeEventListener('keyup', offKey); document.removeEventListener('visibilitychange', onVis); clearInterval(timer); };
   });
 
   const total = $derived(lat.midi + lat.out);
@@ -409,6 +437,7 @@
             {/if}
             {@render knob('ATTACK', syn.attack, (attack) => withSyn({ attack }), 0, (v) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(1)} s`), 0, 3)}
           </Pedal>
+          {#if canBend(preset.layers[cur].instrument)}<Pedal name="Bend" color="#e3a83b"><div class="col bendsel"><button type="button" aria-pressed={preset.bend.keys} onclick={() => commit({ ...snap(), bend: { ...snap().bend, keys: !preset.bend.keys } })}>Teclas graves</button><button type="button" aria-pressed={preset.bend.pedal} onclick={() => commit({ ...snap(), bend: { ...snap().bend, pedal: !preset.bend.pedal } })}>Pedal sobe 1 tom</button></div></Pedal>{/if}
           <Pedal name="Chorus" pulse={1 / (0.1 * 40 ** fx.chorus.rate)} color="#6fb1d6" on={fx.chorus.on} ontoggle={(on) => commit(withFx('chorus', { on }))}>{@render knob('RATE', fx.chorus.rate, (rate) => withFx('chorus', { rate }), D.chorus.rate, (v) => Hz(0.1 * 40 ** v))}{@render knob('DEPTH', fx.chorus.depth, (depth) => withFx('chorus', { depth }), D.chorus.depth)}{@render knob('MIX', fx.chorus.mix, (mix) => withFx('chorus', { mix }), D.chorus.mix)}</Pedal>
           <Pedal name="Tremolo" pulse={1 / (0.5 * 24 ** fx.tremolo.rate)} color="#cfd36a" on={fx.tremolo.on} ontoggle={(on) => commit(withFx('tremolo', { on }))}>{@render knob('RATE', fx.tremolo.rate, (rate) => withFx('tremolo', { rate }), D.tremolo.rate, (v) => Hz(0.5 * 24 ** v))}{@render knob('DEPTH', fx.tremolo.depth, (depth) => withFx('tremolo', { depth }), D.tremolo.depth)}{@render knob('SPREAD', fx.tremolo.spread, (spread) => withFx('tremolo', { spread }), 1)}</Pedal>
           <Pedal name="Drive" color="#e3a83b" on={fx.drive.on} ontoggle={(on) => commit(withFx('drive', { on }))}>{@render knob('DRIVE', fx.drive.drive, (drive) => withFx('drive', { drive }), D.drive.drive)}{@render knob('TONE', fx.drive.tone, (tone) => withFx('drive', { tone }), D.drive.tone)}{@render knob('MIX', fx.drive.mix, (mix) => withFx('drive', { mix }), 1)}</Pedal>
@@ -429,10 +458,21 @@
         </Pedal>
         <div class="who col2"><h2>Camadas no arpejador</h2>{#each preset.layers as l, i (l.id)}<button type="button" aria-pressed={l.arp} style="--k:{LAYER_COLORS[i % 4]}" onclick={() => setLayer(i, { ...l, arp: !l.arp })}><b>{i + 1}</b>{INSTRUMENTS[l.instrument]?.name}</button>{/each}</div>
       </section>
+    {:else if tab === 'drums'}
+      <section class={['padpage drumpage', { ok: drumReady }]} aria-label="Drums">
+        <div class={['grid', { dim: !drumReady }]}><Drums kit={drums.kit} {flash} onhit={hit} /></div>
+        <div class="padctl">
+          <Seg label="Kit" options={KITS.map((k) => [k, INSTRUMENTS[k].name.replace(' Kit', '')])} value={drums.kit} onchange={(k) => { drums.kit = k; void loadKit(); }} />
+          <div class="ks"><Knob label="VOLUME" value={drums.vol} def={0.8} onchange={(v) => { drums.vol = v; sendDrums(); }} oninput={(v) => { drums.vol = v; sendDrums(); }} /><Knob label="REVERB" value={drums.reverb} def={0.15} onchange={(v) => { drums.reverb = v; sendDrums(); }} oninput={(v) => { drums.reverb = v; sendDrums(); }} /></div>
+          <label class="tg"><input type="checkbox" checked={drums.keys} onchange={(e) => { drums.keys = e.currentTarget.checked; void loadKit(); }} /><span>Tocar nas teclas<small>A oitava mais grave vira bateria; o resto continua com o seu som.</small></span></label>
+          <p>{drumReady ? 'Toque mais embaixo na peça para bater mais forte.' : 'Carregando o kit.'}</p>
+        </div>
+      </section>
     {:else}
       <section class="padpage" aria-label="Pads">
         <div class="grid"><Pads active={padKey} loading={padWait} fade={pads.fade} onkey={padPress} /></div>
         <div class="padctl">
+          <Seg label="Uso do pad" options={PAD_USES} value={pads.use} onchange={(u) => { pads.use = u; sendPad(); }} />
           <Seg label="Som do pad" options={PAD_SOUNDS} value={pads.sound} onchange={padSound} />
           <div class="ks"><Knob label="VOLUME" value={pads.vol} def={0.65} onchange={(v) => { pads.vol = v; sendPad(); }} oninput={(v) => { pads.vol = v; sendPad(); }} /><Knob label="HIGH" value={pads.tone} min={-12} max={12} fmt={dB} onchange={(v) => { pads.tone = v; sendPad(); }} oninput={(v) => { pads.tone = v; sendPad(); }} />
             <Knob label="REVERB" value={pads.reverb} def={0.2} onchange={(v) => { pads.reverb = v; sendPad(); }} oninput={(v) => { pads.reverb = v; sendPad(); }} /><Knob label="FADE" value={pads.fade} min={0.5} max={8} def={3} fmt={(v) => `${v.toFixed(1)} s`} onchange={(v) => { pads.fade = v; sendPad(); }} /></div>
@@ -442,13 +482,14 @@
     {/if}
   </div>
 
-  {#if tab !== 'pads' || config || picking !== null}<section class="padbar"><Pads active={padKey} loading={padWait} fade={pads.fade} onkey={padPress} /></section>{/if}
-  <section class="kbd"><Keyboard {notes} {preset} /></section>
+  {#if showBend && tab !== 'drums' && tab !== 'fx'}<section class="bend"><Bend onbend={bend} /></section>{/if}
+  {#if tab !== 'pads' && tab !== 'drums' || config || picking !== null}<section class="padbar"><Pads active={padKey} loading={padWait} fade={pads.fade} onkey={padPress} /></section>{/if}
+  <section class="kbd"><Keyboard {notes} {preset} drums={drums.keys} /></section>
 </main>
 
 <style>
   .warn { background: var(--ochre); color: var(--bg); padding: 12px 16px; font-weight: 700; }
-  .app { height: 100dvh; overflow: hidden; display: grid; grid-template-columns: 116px minmax(0, 1fr); grid-template-areas: 'slab slab' 'tap tap' 'tabs main' 'pads pads' 'kbd kbd'; grid-template-rows: auto auto minmax(0, 1fr) auto clamp(96px, 16vh, 170px); padding-bottom: env(safe-area-inset-bottom); }
+  .app { height: 100dvh; overflow: hidden; display: grid; grid-template-columns: 116px minmax(0, 1fr) auto; grid-template-areas: 'slab slab slab' 'tap tap tap' 'tabs main bend' 'pads pads pads' 'kbd kbd kbd'; grid-template-rows: auto auto minmax(0, 1fr) auto clamp(96px, 16vh, 170px); padding-bottom: env(safe-area-inset-bottom); }
   .slab { grid-area: slab; background: var(--red); color: #fff; position: relative; display: grid; gap: 6px; --mut: #fff; --key: var(--red-2); --ink: #fff; padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 14px max(20px, env(safe-area-inset-left)); }
   .bar { display: flex; align-items: center; gap: 22px; font-weight: 600; } .brand { font: 900 24px/1 var(--f); font-stretch: 125%; letter-spacing: -.02em; }
   .status { background: none; border: 0; padding: 0; font-weight: 700; } button.status { min-height: 44px; text-decoration: underline; text-underline-offset: 4px; } .lat, .load { font-variant-numeric: tabular-nums; } .cfg { margin-left: auto; }
@@ -465,7 +506,7 @@
   .tap { grid-area: tap; min-height: 54px; border: 0; background: var(--ochre); color: var(--bg); font: 800 20px var(--f); }
   .tabs { grid-area: tabs; display: grid; grid-auto-rows: 1fr; border-right: 1px solid var(--line); } .tabs button { border: 0; background: none; color: var(--mut); font: 700 18px var(--f); } .tabs button { position: relative; transition: color .16s; } .tabs button[aria-pressed='true'] { color: var(--bg); }
   /* um bloco só, que corre até a aba escolhida */
-  .tabs { position: relative; } .tabs::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 20%; background: var(--ink); transform: translateY(calc(var(--i) * 100%)); transition: transform .3s cubic-bezier(.3, 1.25, .5, 1); } .tabs.away::before { transform: translateY(calc(var(--i) * 100%)) scaleX(0); }
+  .tabs { position: relative; } .tabs::before { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: calc(100% / 6); background: var(--ink); transform: translateY(calc(var(--i) * 100%)); transition: transform .3s cubic-bezier(.3, 1.25, .5, 1); } .tabs.away::before { transform: translateY(calc(var(--i) * 100%)) scaleX(0); }
   .main { grid-area: main; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; } .main > section { min-height: 100%; animation: show .22s cubic-bezier(.2, .8, .2, 1); } .main { overflow-x: hidden; }
   .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); grid-template-rows: 50px; grid-auto-rows: minmax(74px, 1fr); }
   .fams { grid-column: 1 / -1; display: flex; overflow-x: auto; scrollbar-width: none; background: var(--pan); position: sticky; top: 0; z-index: 2; } .fams button { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 14px; border: 0; background: none; color: var(--mut); font-weight: 650; white-space: nowrap; --hole: var(--pan); } .fams i { width: 20px; height: 20px; color: var(--fam); } .fams button[aria-pressed='true'] { background: var(--fam, var(--ink)); color: #0f1b1c; --hole: var(--fam); } .fams button[aria-pressed='true'] i { color: #0f1b1c; }
@@ -488,23 +529,23 @@
   .picker { padding: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 16px 10px; align-content: start; } .picker > div { display: grid; gap: 2px; align-content: start; } .picker h2 { margin-bottom: 6px; display: flex; align-items: center; gap: 10px; min-height: 30px; } .picker h2 i { flex: none; width: 24px; height: 24px; color: var(--fam); } .picker button { min-height: 48px; padding: 0 12px; border: 0; background: var(--key); text-align: left; font-weight: 600; font-size: 17px; line-height: 1.1; } .picker button:active, .picker button[aria-pressed='true'] { background: var(--fam); color: var(--bg); }
   .ajustes { padding: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px 60px; align-content: start; } .ajustes > div { display: grid; gap: 18px; align-content: start; } .ajustes p { margin: 0; color: var(--mut); max-width: 70ch; } .del { justify-self: start; }
   .tg { display: flex; gap: 16px; min-height: 54px; cursor: pointer; } .tg input { appearance: none; flex: none; width: 60px; height: 34px; border-radius: 3px; background: var(--key); position: relative; margin: 2px 0 0; } .tg input::after { content: ''; position: absolute; top: 4px; left: 4px; width: 24px; height: 26px; border-radius: 2px; background: var(--mut); transition: transform .16s cubic-bezier(.2, .8, .2, 1); } .tg input:checked { background: var(--red); } .tg input:checked::after { transform: translateX(28px); background: #fff; } .tg span { display: grid; font-weight: 700; font-size: 18px; } .tg small { color: var(--mut); font-size: 15px; font-weight: 500; }
-  .kbd { grid-area: kbd; }
+  .kbd { grid-area: kbd; } .bend { grid-area: bend; min-height: 0; } .dim { opacity: .5; } .bendsel { display: grid; gap: 4px; } .bendsel button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 3px; background: #0f1b1c26; color: #0f1b1c; font-weight: 700; } .bendsel button[aria-pressed='true'] { background: #0f1b1c; color: #fff; }
   @keyframes in { from { transform: translateX(calc(var(--d) * 60%)); opacity: 0; } } @keyframes show { from { transform: translateX(calc(var(--d) * 36px)); } } @keyframes go { from { transform: scaleY(.1); } to { transform: scaleY(.45); } }
 
   @media (max-width: 860px) {
-    .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'slab' 'tap' 'tabs' 'main' 'pads' 'kbd'; grid-template-rows: auto auto auto minmax(0, 1fr) auto clamp(80px, 12vh, 130px); }
+    .app { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'slab slab' 'tap tap' 'tabs tabs' 'main bend' 'pads pads' 'kbd kbd'; grid-template-rows: auto auto auto minmax(0, 1fr) auto clamp(80px, 12vh, 130px); }
     .slab { padding: max(10px, env(safe-area-inset-top)) 14px 12px; } .bar { gap: 8px 12px; flex-wrap: wrap; } .brand { flex: 1; } .panic { min-width: 104px; font-size: 18px; } .cfg { margin: 0; } .flat { padding: 0 13px; }
     .status, .lat, .load, .bar [role='alert'] { order: 2; font-size: 15px; } .status { margin-right: auto; } .bar::after { content: ''; order: 1; flex-basis: 100%; }
     .clip { flex-basis: 100%; } .globals { gap: 6px; } .globals :global(.st) { grid-template-columns: 44px 44px 44px; } .globals :global(.lb) { display: none; } .globals :global(.st > *), .globals .flat { height: 46px; min-height: 46px; }
-    .tabs { grid-auto-flow: column; grid-auto-columns: 1fr; grid-auto-rows: 54px; border: 0; border-bottom: 1px solid var(--line); } .tabs button { font-size: 16px; padding: 0; }
-    .presets { grid-template-columns: 1fr 1fr; grid-auto-rows: 78px; } .tabs::before { width: 20%; height: 100%; transform: translateX(calc(var(--i) * 100%)); } .tabs.away::before { transform: translateX(calc(var(--i) * 100%)) scaleY(0); } .pre { padding: 6px 48px 6px 12px; } .pre i { right: 9px; width: 30px; height: 30px; margin-top: -15px; } .pre b { font-size: 19px; } .layers { grid-auto-columns: 100%; } .rack > :global(.p) { flex: 1 1 auto; } .arp, .padpage { grid-template-columns: minmax(0, 1fr); } .arp .row { grid-template-columns: 1fr; gap: 4px; } .padpage .grid { --cols: 3; min-height: 250px; } .picker { grid-template-columns: 1fr 1fr; } .padbar { overflow-x: auto; } .padbar :global(.pads) { min-width: 620px; }
+    .tabs { grid-auto-flow: column; grid-auto-columns: 1fr; grid-auto-rows: 54px; border: 0; border-bottom: 1px solid var(--line); } .tabs button { font-size: 15px; font-stretch: 85%; padding: 0; }
+    .presets { grid-template-columns: 1fr 1fr; grid-auto-rows: 78px; } .tabs::before { width: calc(100% / 6); height: 100%; transform: translateX(calc(var(--i) * 100%)); } .tabs.away::before { transform: translateX(calc(var(--i) * 100%)) scaleY(0); } .pre { padding: 6px 48px 6px 12px; } .pre i { right: 9px; width: 30px; height: 30px; margin-top: -15px; } .pre b { font-size: 19px; } .layers { grid-auto-columns: 100%; } .rack > :global(.p) { flex: 1 1 auto; } .arp, .padpage { grid-template-columns: minmax(0, 1fr); } .arp .row { grid-template-columns: 1fr; gap: 4px; } .padpage .grid { --cols: 3; min-height: 250px; } .picker { grid-template-columns: 1fr 1fr; } .padbar { overflow-x: auto; } .padbar :global(.pads) { min-width: 620px; }
   }
   @media (max-height: 520px) and (orientation: landscape) {
-    .app { grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: 'slab slab' 'tap tap' 'tabs main' 'pads pads' 'kbd kbd'; grid-template-rows: auto auto minmax(0, 1fr) auto 20dvh; }
+    .app { grid-template-columns: 96px minmax(0, 1fr) auto; grid-template-areas: 'slab slab slab' 'tap tap tap' 'tabs main bend' 'pads pads pads' 'kbd kbd kbd'; grid-template-rows: auto auto minmax(0, 1fr) auto 20dvh; }
     .slab { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: max(5px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 7px max(14px, env(safe-area-inset-left)); } .title { order: -1; } .globals { display: none; } h1 { font-size: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .clip { flex-basis: 0; }
     .bar { flex-wrap: nowrap; gap: 14px; } .bar::after, .brand { display: none; } .status, .lat, .load, .bar [role='alert'] { order: 0; margin: 0; } .panic, .flat { height: 46px; min-height: 46px; }
     .tabs { grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: 1fr; border: 0; border-right: 1px solid var(--line); } .tabs button { min-height: 0; }
-    .presets { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); grid-template-rows: 42px; grid-auto-rows: 58px; } .fams button { padding: 0 11px; font-size: 15px; } .tabs::before { width: 100%; height: 20%; transform: translateY(calc(var(--i) * 100%)); } .tabs.away::before { transform: translateY(calc(var(--i) * 100%)) scaleX(0); } .mark { width: 28px; } .pre small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .layers { --fader-min: 0px; grid-auto-columns: minmax(480px, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; padding: 8px 0; } .layers > :global(.ly) { grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); max-width: none; } .layers :global(.ly header) { flex-wrap: wrap; align-content: start; } .layers :global(.nm) { flex: 1 0 calc(100% - 72px); } .layers :global(.ctl) { overflow: auto; }
-    .rack > :global(.p) { flex: 0 1 auto; max-width: 100%; } .fx { padding: 6px 8px; } .fx :global(header), .fx :global(header button) { min-height: 34px; } .fx :global(.seg button) { min-height: 38px; } .padbar { height: 44px; } .padbar :global(.pads) { min-width: 0; } .padbar :global(button) { min-height: 0; font-size: 19px; } .padpage { grid-template-columns: minmax(0, 1fr) 330px; padding: 8px; height: 100%; min-height: 0; } .padpage .grid { --cols: 6; min-height: 0; } .padctl { gap: 6px; overflow: auto; } .arp { grid-template-columns: minmax(0, 1fr) 210px; padding: 8px; } .arp .row { grid-template-columns: 84px minmax(0, 1fr); }
+    .presets { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); grid-template-rows: 42px; grid-auto-rows: 58px; } .fams button { padding: 0 11px; font-size: 15px; } .tabs::before { width: 100%; height: calc(100% / 6); transform: translateY(calc(var(--i) * 100%)); } .tabs.away::before { transform: translateY(calc(var(--i) * 100%)) scaleX(0); } .mark { width: 28px; } .pre small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .layers { --fader-min: 0px; grid-auto-columns: minmax(480px, 1fr); grid-template-rows: minmax(0, 1fr); height: 100%; padding: 8px 0; } .layers > :global(.ly) { grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); max-width: none; } .layers :global(.ly header) { flex-wrap: wrap; align-content: start; } .layers :global(.nm) { flex: 1 0 calc(100% - 72px); } .layers :global(.ctl) { overflow: auto; }
+    .rack > :global(.p) { flex: 0 1 auto; max-width: 100%; } .fx { padding: 6px 8px; } .padpage.drumpage { grid-template-columns: minmax(0, 1fr) 236px; } .drumpage :global(.seg button) { padding: 0 8px; } .drumpage .tg small, .drumpage.ok .padctl p { display: none; } .fx :global(header), .fx :global(header button) { min-height: 34px; } .fx :global(.seg button) { min-height: 38px; } .padbar { height: 44px; } .padbar :global(.pads) { min-width: 0; } .padbar :global(button) { min-height: 0; font-size: 19px; } .padpage { grid-template-columns: minmax(0, 1fr) 330px; padding: 8px; height: 100%; min-height: 0; } .padpage .grid { --cols: 6; min-height: 0; } .padctl { gap: 6px; overflow: auto; } .arp { grid-template-columns: minmax(0, 1fr) 210px; padding: 8px; } .arp .row { grid-template-columns: 84px minmax(0, 1fr); }
   }
 </style>

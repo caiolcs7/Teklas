@@ -26,7 +26,7 @@ export function defaultPreset(): Preset {
     schema: 1, id: 'default', name: 'Piano de palco', layers: [defaultLayer(0)],
     zones: [], globalTranspose: 0, velocityCurve: 'normal', masterVolume: 0.9,
     reverb: { type: 'hall', decay: 0.45, predelay: 0.1, damp: 0.45, lowcut: 0.4, mix: 0.6 }, delay: { time: '1/8.', feedback: 0.35, tone: 0.5, mix: 0.6 },
-    arp: { on: false, mode: 'up', rate: '1/16', octaves: 2, gate: 0.6, swing: 0, hold: false }, bpm: 72, comp: 0.4,
+    arp: { on: false, mode: 'up', rate: '1/16', octaves: 2, gate: 0.6, swing: 0, hold: false }, bpm: 72, comp: 0.4, bend: { keys: false, pedal: false },
   };
 }
 
@@ -94,6 +94,6 @@ export function validatePreset(x: unknown): Preset {
     reverb: pickOf(merge(d.reverb, o.reverb ?? (old.space && { type: SPACE_OLD[old.space.type ?? ''], decay: old.space.decay, mix: old.space.level })), 'type', SPACES, d.reverb.type),
     delay: pickOf(merge(d.delay, o.delay ?? (old.echo && { time: old.echo.beat, feedback: old.echo.feedback, mix: old.echo.level })), 'time', [...(Object.keys(BEATS) as Beat[]), 'slap'], d.delay.time),
     arp: (() => { const a = pickOf(pickOf(merge(d.arp, o.arp, 0, 1, { octaves: [1, 4] }), 'mode', ARPS, 'up'), 'rate', Object.keys(BEATS) as Beat[], '1/16'); return { ...a, octaves: Math.round(a.octaves) }; })(),
-    bpm: Math.round(clamp(o.bpm, 40, 220, d.bpm)), comp: clamp(o.comp, 0, 1, d.comp),
+    bpm: Math.round(clamp(o.bpm, 40, 220, d.bpm)), comp: clamp(o.comp, 0, 1, d.comp), bend: merge(d.bend, o.bend),
   };
 }

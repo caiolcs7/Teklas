@@ -1,4 +1,5 @@
 import type { LayerFx, Preset } from '../core/types';
+import type { Eq } from '../core/instruments';
 import type { SampleRef, Quality } from '../samples/manifest';
 import workletUrl from './engine.worklet.ts?worker&url';
 
@@ -83,7 +84,9 @@ export class AudioEngine {
   /** volume e pan ao vivo, sem passar pelo preset (arrastar fader) */
   gain(layerId: number, vol: number, pan: number): void { this.node.port.postMessage({ t: 'gain', layerId, vol, pan }); }
   forget(instrument: string, id: string): void { this.node.port.postMessage({ t: 'forget', instrument, id }); }
-  drone(id: string | null, vol: number, fx: LayerFx, fade: number): void { this.node.port.postMessage({ t: 'drone', id, vol, fx, fade }); }
+  drone(id: string | null, vol: number, fx: LayerFx, fade: number, prof?: Eq): void { this.node.port.postMessage({ t: 'drone', id, vol, fx, fade, prof }); }
+  drums(inst: string, vol: number, fx: LayerFx, keys: boolean): void { this.node.port.postMessage({ t: 'drums', inst, vol, fx, keys }); }
+  hit(pad: number, vel: number): void { this.node.port.postMessage({ t: 'hit', pad, vel }); }
   setMono(on: boolean): void { this.node.port.postMessage({ t: 'mono', on }); }
   panic(): void { this.node.port.postMessage({ t: 'panic' }); }
   outputMs(): number { return ((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000; }

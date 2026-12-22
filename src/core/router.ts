@@ -8,6 +8,7 @@ export function parseMidi(d: Uint8Array): MidiEvent | null {
   if (s === 0x90) return d[2] > 0 ? { type: 'noteon', note: d[1], vel: d[2] } : { type: 'noteoff', note: d[1] };
   if (s === 0x80) return { type: 'noteoff', note: d[1] };
   if (s === 0xb0) return { type: 'cc', cc: d[1], value: d[2] };
+  if (s === 0xe0) return { type: 'bend', value: Math.max(-1, ((d[1] | (d[2] << 7)) - 8192) / 8191) };
   if (s === 0xc0) return { type: 'pc', program: d[1] };
   return null;
 }

@@ -34,10 +34,14 @@ export class SamplerVoice {
   level = 0;
   private oL = 0; private oR = 0; private cL = 1; private cR = 1;
 
+  /** bend no início e no fim do bloco, em semitons */
+  bendA = 0; bendB = 0;
+  /** espera antes de soar, em amostras (palhetada) */
+  wait = 0;
   start(s: SampleRef, note: number, gain: number, bus: Bus, ctxRate: number, need?: (id: string) => void): void {
     if (this.s) this.stop();
     s.users = (s.users ?? 0) + 1;
-    this.s = s; this.note = note; this.ctxRate = ctxRate; this.bus = bus; this.g = gain;
+    this.wait = 0; this.s = s; this.note = note; this.ctxRate = ctxRate; this.bus = bus; this.g = gain;
     this.att = 1; this.attStep = 0; this.mixLp = 0; this.zL = this.zR = 0;
     this.pos = 0; this.env = 1; this.relCoef = 1; this.fadeStep = 0; this.tailMiss = false; this.level = gain;
     const lag = Math.round(((s.lag ?? 0) * s.rate) / 48000);
@@ -55,7 +59,7 @@ export class SamplerVoice {
   private va: Va | null = null; vaOn = false;
   startVa(p: VaPatch, c: SynthCfg, note: number, vel: number, gain: number, ctxRate: number, from: number | null): void {
     if (this.active) this.stop();
-    this.va ??= new Va(ctxRate); this.vaOn = true; this.note = note; this.ctxRate = ctxRate; this.level = gain; this.tailMiss = false; this.va.start(p, c, note, vel, gain, from);
+    this.wait = 0; this.va ??= new Va(ctxRate); this.vaOn = true; this.note = note; this.ctxRate = ctxRate; this.level = gain; this.tailMiss = false; this.va.start(p, c, note, vel, gain, from);
   }
   retune(note: number, c: SynthCfg): void { this.note = note; this.va?.retune(note, c); }
   get hz(): number | null { return this.vaOn ? this.va!.hz : null; }
@@ -80,7 +84,8 @@ export class SamplerVoice {
 
   /** Soma a voz em out[from..to). Devolve false quando terminou. */
   render(outL: Float32Array, outR: Float32Array, from = 0, to = outL.length): boolean {
-    if (this.vaOn) { const pk = this.va!.render(outL, outR, from, to); if (pk < 0) { this.stop(); return false; } this.level += (pk - this.level) * (pk > this.level ? 1 : 0.1); return true; }
+    if (this.wait > 0) { const k = Math.min(this.wait, to - from); this.wait -= k; from += k; if (from >= to) return true; }
+    if (this.vaOn) { this.va!.pb = this.bendB * 100; const pk = this.va!.render(outL, outR, from, to); if (pk < 0) { this.stop(); return false; } this.level += (pk - this.level) * (pk > this.level ? 1 : 0.1); return true; }
     const s = this.s;
     if (!s) return false;
     const bus = this.bus!;
@@ -97,7 +102,7 @@ export class SamplerVoice {
     const end = lp ? Infinity : avail - 3 - om;
     const fadeAt = avail < s.totalFrames ? avail - om - Math.max(1, ov) : Infinity;
     let { pos, env, fadeStep } = this;
-    const { inc, relCoef } = this;
+    const { inc, relCoef } = this, i0b = this.bendA || this.bendB ? inc * 2 ** (this.bendA / 12) : inc, i1b = this.bendB ? inc * 2 ** (this.bendB / 12) : inc;
     const { cL, cR, mixLp, lpK, attStep } = this; let { zL, zR, att } = this, pk = 0;
     for (let i = from; i < to; i++) {
       if (pos >= end || env <= (fadeStep ? 0 : SILENCE)) { this.stop(); return false; }
@@ -128,7 +133,7 @@ export class SamplerVoice {
       if (yl > pk) pk = yl; else if (-yl > pk) pk = -yl;
       outL[i] += yl * (bus.prevL + (bus.curL - bus.prevL) * t);
       outR[i] += yr * (bus.prevR + (bus.curR - bus.prevR) * t);
-      pos += inc;
+      pos += i0b + (i1b - i0b) * t;
       if (fadeStep) env -= fadeStep; else env *= relCoef;
     }
     this.level += (pk - this.level) * (pk > this.level ? 1 : 0.1);

@@ -2,7 +2,7 @@
   import type { Instrument } from '../core/instruments';
   type G = Instrument['group'];
   /** cor de cada família de som, usada nos presets e na lista de sons */
-  export const FAMILY: Record<G, string> = { Pianos: '#edf1ec', 'E. Pianos': '#e3a83b', 'Órgãos': '#dc8f5a', Strings: '#f3b6ae', Pads: '#6fb1d6', Leads: '#f26a66', Synths: '#cfd36a', 'Baixo e guitarra': '#8fc9ae', Sinos: '#a7ccd6' };
+  export const FAMILY: Record<G, string> = { Pianos: '#edf1ec', 'E. Pianos': '#e3a83b', 'Órgãos': '#dc8f5a', Strings: '#f3b6ae', Pads: '#6fb1d6', Leads: '#f26a66', Synths: '#cfd36a', 'Baixo e guitarra': '#8fc9ae', Sinos: '#a7ccd6', Bateria: '#dcc3a1' };
 </script>
 <script lang="ts">
   /** Desenho de cada família, em barras e traços. Com `play`, as peças se movem três vezes e param. */
@@ -18,6 +18,7 @@
   {:else if group === 'Leads'}<path class="s" d="M2 40H12C22 40 20 10 30 10H46" /><rect class="m" style="--i:0" x="33" y="5" width="10" height="10" />
   {:else if group === 'Synths'}<path class="s" d="M2 36L15 10V36L30 10V36L45 10V36" /><rect class="m" style="--i:1" x="0" y="41" width="46" height="4" />
   {:else if group === 'Baixo e guitarra'}{#each [0, 1, 2, 3] as i (i)}<rect class="m" style="--i:{i}" x="0" y={9 + i * 9} width="48" height={1.6 + i * 0.7} />{/each}<rect x="11" y="4" width="8" height="40" /><rect x="29" y="4" width="8" height="40" />
+  {:else if group === 'Bateria'}<rect x="6" y="20" width="36" height="5" /><rect x="9" y="27" width="30" height="12" /><rect x="6" y="41" width="36" height="5" /><path class="m s" style="--i:0" d="M4 3L22 16" /><path class="m s" style="--i:2" d="M44 3L26 16" />
   {:else}<g class="m swing" style="--i:0"><path d="M24 4c10 0 12 9 13 18s3 11 6 14H5c3-3 5-5 6-14S14 4 24 4z" /><rect x="19" y="39" width="10" height="6" /></g>{/if}
 </svg>
 

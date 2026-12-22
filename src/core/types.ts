@@ -55,10 +55,13 @@ export type Preset = {
   arp: ArpCfg;
   bpm: number;
   comp: number;
+  /** bend sem roda: teclas graves como comando, e/ou o pedal de sustain */
+  bend: { keys: boolean; pedal: boolean };
 };
 
 export type MidiEvent =
   | { type: 'noteon'; note: number; vel: number }
   | { type: 'noteoff'; note: number }
   | { type: 'cc'; cc: number; value: number }
-  | { type: 'pc'; program: number };
+  | { type: 'pc'; program: number }
+  | { type: 'bend'; value: number };

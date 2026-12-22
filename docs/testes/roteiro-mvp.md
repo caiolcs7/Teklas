@@ -21,13 +21,18 @@ Antes: teclado ligado e cabo USB conectado ao PC ou ao celular. Volume do sistem
 | 14 | Tocar todas as teclas uma a uma com a mesma força | Volume igual de uma tecla para a outra | | |
 | 15 | Ligar numa caixa só (mono), com "Saída mono" em Ajustes | Nenhuma nota some ou fica fraca | | |
 | 16 | Celular antigo: 5 minutos com pedal e acordes cheios | Sem estalos (o app reduz vozes sozinho) | | |
-| 17 | Passar pelos 20 presets tocando o mesmo trecho | Volumes parecidos; anotar os timbres que não agradarem | | |
+| 17 | Passar por todos os presets tocando o mesmo trecho | Volumes parecidos; anotar os timbres que não agradarem | | |
 | 18 | B3 Gospel: Effects, Rotary, alternar Slow e Fast segurando um acorde | A rotação acelera e desacelera aos poucos | | |
 | 19 | Segurar um pad por 1 minuto | Som contínuo, sem emenda audível | | |
 | 20 | Trocar o tipo de reverb com o pedal pressionado | A cauda anterior termina naturalmente | | |
 | 21 | Soul Lead, Fusion Lead e Rock Lead: frases ligadas e soltas | Notas ligadas deslizam; o vibrato entra depois; soltar volta à nota anterior presa | | |
 | 22 | Pluck Arp com HOLD, mudando o BPM | Segue no tempo, sem tropeço | | |
 | 23 | Pad contínuo em D, trocar para G e trocar de preset | Passagem suave, sem buraco; o pad não para na troca de preset | | |
+| 24 | Soul Lead: segurar um B4 e apertar E1 fraco, depois forte | Sobe um tom devagar, depois rápido; soltar volta ao tom | | |
+| 25 | Drive Guitar: acorde na mão direita, C#1 na esquerda | Vibrato; o acorde soa palhetado, com reverb e delay audíveis | | |
+| 26 | Drums: tocar rápido na tela, depois com "Tocar nas teclas" | Resposta imediata; peça mais forte embaixo; as outras teclas seguem no preset | | |
+| 27 | Pad contínuo Foundation em Pregação, com alguém falando | A fala continua clara por cima do pad | | |
+| 28 | Pad Guitar em Com banda, com baixo e bateria reais | O pad preenche sem embolar o grave | | |
 
 Anote valores e problemas em cada célula. Se o item 10 passar de 20 ms no Windows, informe o modelo da
 placa de som ou interface: o próximo passo é testar com uma interface de áudio USB.

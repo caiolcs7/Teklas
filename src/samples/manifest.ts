@@ -46,12 +46,14 @@ export function staticSample(id: string, root: number, data: Int16Array[], rate:
 }
 
 /** Camada de velocity que contém `vel` (ou a mais próxima) e, nela, a raiz mais próxima da nota. */
-export function pickSample(samples: SampleRef[], note: number, vel: number): SampleRef {
-  let best = samples[0], bv = Infinity, bn = Infinity;
+export function pickSample(samples: SampleRef[], note: number, vel: number, turn = 0): SampleRef {
+  let best = samples[0], bv = Infinity, bn = Infinity, same = 0;
   for (const s of samples) {
     const dv = vel < s.velLow ? s.velLow - vel : vel > s.velHigh ? vel - s.velHigh : 0;
     const dn = Math.abs(s.root - note);
-    if (dv < bv || (dv === bv && dn < bn)) { best = s; bv = dv; bn = dn; }
+    if (dv < bv || (dv === bv && dn < bn)) { best = s; bv = dv; bn = dn; same = 1; } else if (dv === bv && dn === bn && s.root === best.root) same++;
   }
+  // variações gravadas da mesma nota se alternam
+  if (turn && same > 1) { let k = turn % same; for (const s of samples) if (s.root === best.root && s.velLow === best.velLow && s.velHigh === best.velHigh && k-- === 0) return s; }
   return best;
 }

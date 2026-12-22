@@ -14,6 +14,7 @@ const split = (at: number, low: Layer, high: Layer): { layers: Layer[]; zones: P
 const make = (id: string, name: string, layers: Layer[], reverb: ReverbCfg, more: Partial<Preset> = {}): Preset => ({ ...defaultPreset(), id, name, layers, reverb, ...more });
 const arp = (o: Partial<ArpCfg>): ArpCfg => ({ ...defaultPreset().arp, on: true, ...o });
 
+const BK = { keys: true, pedal: false };
 /** Presets de fábrica, equilibrados em volume por medição (tools/measure-mix.ts). */
 export const FACTORY: Preset[] = [
   make('grand-live', 'Grand Live', [lay(0, 'headroom', 0.8, { reverb: 0.35, eq: { high: 1.5 } })], rv('hall', 0.35, 0.55)),
@@ -36,16 +37,20 @@ export const FACTORY: Preset[] = [
   make('voices', 'Air Voices', [lay(0, 'pad-vozes', 0.8, { reverb: 0.7 }, { attack: 0.3 })], rv('cathedral', 0.4, 0.75)),
   make('strings', 'Cinematic Strings', [lay(0, 'cordas', 0.8, { reverb: 0.6, eq: { high: 1.5 } }, { attack: 0.08 }), lay(1, 'pad-cordas', 0.6, { reverb: 0.5 }, { attack: 0.3 })], rv('hall', 0.65, 0.75)),
   make('harp', 'Harp', [lay(0, 'harpa', 0.8, { reverb: 0.6 })], rv('hall', 0.55, 0.7)),
-  make('gospel-lead', 'Soul Lead', [lay(0, 'lead-gospel', 0.8, { reverb: 0.3, delay: 0.3 })], rv('plate', 0.42, 0.5), { delay: dl('1/8.', 0.28, 0.5), bpm: 84 }),
-  make('fusion-lead', 'Fusion Lead', [lay(0, 'lead-fusion', 0.8, { drive: { drive: 0.12, tone: 0.6, mix: 0.5 }, reverb: 0.25, delay: 0.3 })], rv('plate', 0.35, 0.5), { delay: dl('1/8', 0.28, 0.5), bpm: 96 }),
-  make('talk-lead', 'Talk Lead', [lay(0, 'lead-talk', 0.8, { chorus: { rate: 0.2, depth: 0.3, mix: 0.35 }, reverb: 0.3, delay: 0.25 })], rv('plate', 0.4, 0.5), { delay: dl('1/8.', 0.25, 0.5), bpm: 84 }),
-  make('rock-lead', 'Rock Lead', [lay(0, 'lead-rock', 0.8, { drive: { drive: 0.72, tone: 0.55, mix: 1 }, reverb: 0.35, delay: 0.5 })], rv('hall', 0.4, 0.55), { delay: dl('1/4', 0.36, 0.6), bpm: 120 }),
-  make('whistle-lead', 'Whistle Lead', [lay(0, 'lead-assobio', 0.8, { reverb: 0.45, delay: 0.4 })], rv('hall', 0.5, 0.6), { delay: dl('1/8.', 0.35, 0.6), bpm: 84 }),
+  make('gospel-lead', 'Soul Lead', [lay(0, 'lead-gospel', 0.8, { reverb: 0.3, delay: 0.3 })], rv('plate', 0.42, 0.5), { delay: dl('1/8.', 0.28, 0.5), bpm: 84, bend: BK }),
+  make('fusion-lead', 'Fusion Lead', [lay(0, 'lead-fusion', 0.8, { drive: { drive: 0.12, tone: 0.6, mix: 0.5 }, reverb: 0.25, delay: 0.3 })], rv('plate', 0.35, 0.5), { delay: dl('1/8', 0.28, 0.5), bpm: 96, bend: BK }),
+  make('talk-lead', 'Talk Lead', [lay(0, 'lead-talk', 0.8, { chorus: { rate: 0.2, depth: 0.3, mix: 0.35 }, reverb: 0.3, delay: 0.25 })], rv('plate', 0.4, 0.5), { delay: dl('1/8.', 0.25, 0.5), bpm: 84, bend: BK }),
+  make('rock-lead', 'Rock Lead', [lay(0, 'lead-rock', 0.8, { drive: { drive: 0.72, tone: 0.55, mix: 1 }, reverb: 0.35, delay: 0.5 })], rv('hall', 0.4, 0.55), { delay: dl('1/4', 0.36, 0.6), bpm: 120, bend: BK }),
+  make('whistle-lead', 'Whistle Lead', [lay(0, 'lead-assobio', 0.8, { reverb: 0.45, delay: 0.4 })], rv('hall', 0.5, 0.6), { delay: dl('1/8.', 0.35, 0.6), bpm: 84, bend: BK }),
   make('brass', 'Synth Brass', [lay(0, 'metais', 0.8, { chorus: { rate: 0.25, depth: 0.4, mix: 0.4 }, reverb: 0.35 })], rv('plate', 0.35, 0.6)),
   make('arp-pluck', 'Pluck Arp', [lay(0, 'pluck', 0.8, { reverb: 0.45, delay: 0.4 }), lay(1, 'pad-analogico', 0.5, { reverb: 0.6 }, { attack: 0.6 }, { arp: false })], rv('hall', 0.55, 0.65), { arp: arp({ mode: 'updown', rate: '1/16', octaves: 2, gate: 0.5 }), delay: dl('1/8.', 0.42, 0.65), bpm: 120 }),
   make('bells', 'Bells + Pad', [lay(0, 'sinos', 0.8, { reverb: 0.6, delay: 0.15 }), lay(1, 'pad-cordas', 0.4, { reverb: 0.6, eq: { high: -3 } }, { attack: 0.7 })], rv('hall', 0.6, 0.65)),
   make('tubular', 'Tubular Bells', [lay(0, 'tubulares', 0.8, { reverb: 0.6 })], rv('cathedral', 0.3, 0.6)),
   make('bass', 'Electric Bass', [lay(0, 'baixo', 0.85, { comp: { amount: 0.6 }, drive: { drive: 0.14, tone: 0.75, mix: 0.4 }, reverb: 0 }, {}, { octave: -1 })], rv('room', 0.2, 0.3)),
   make('bass-piano', 'Bass + Piano', [], rv('hall', 0.4, 0.6), split(60, lay(0, 'baixo', 0.8, { comp: { amount: 0.6 }, drive: { drive: 0.14, tone: 0.75, mix: 0.4 }, reverb: 0 }, {}, { octave: -1 }), lay(1, 'headroom', 0.8, { reverb: 0.5, eq: { low: 1.5, high: 1 } }))),
-  make('guitar', 'Drive Guitar', [lay(0, 'guitarra', 0.8, { comp: { amount: 0.35 }, drive: { drive: 0.34, tone: 0.8, mix: 0.9 }, reverb: 0.45, delay: 0.22 })], rv('plate', 0.45, 0.6), { delay: dl('slap', 0.12, 0.45) }),
+  make('guitar', 'Drive Guitar', [lay(0, 'guitarra', 0.8, { comp: { amount: 0.4 }, drive: { drive: 0.42, tone: 0.85, mix: 1 }, reverb: 0.8, delay: 0.6 })], rv('hall', 0.56, 0.9, 0.12), { delay: dl('slap', 0.35, 0.75), bend: BK }),
+  make('guitar-clean', 'Clean Guitar', [lay(0, 'guitarra', 0.95, { comp: { amount: 0.5 }, drive: { drive: 0.12, tone: 0.9, mix: 0.7 }, chorus: { rate: 0.25, depth: 0.35, mix: 0.35 }, reverb: 0.8, delay: 0.5 })], rv('plate', 0.66, 0.85, 0.12), { delay: dl('slap', 0.3, 0.7), bend: BK }),
+  make('guitar-ambient', 'Ambient Guitar', [lay(0, 'guitarra', 0.8, { comp: { amount: 0.5 }, drive: { drive: 0.26, tone: 0.85, mix: 0.9 }, reverb: 0.75, delay: 0.75 })], rv('shimmer', 0.5, 0.75, 0.15), { delay: dl('1/8.', 0.48, 0.75), bend: BK }),
+  make('guitar-swell', 'Guitar Swell', [lay(0, 'guitarra', 0.9, { comp: { amount: 0.7 }, drive: { drive: 0.3, tone: 0.75, mix: 0.9 }, reverb: 1, delay: 0.7 }, { attack: 0.8 })], rv('cathedral', 0.45, 0.85, 0.1), { delay: dl('1/4', 0.5, 0.7), bend: BK }),
+  make('drum-kit', 'Worship Kit', [lay(0, 'bateria-louvor', 0.8, { reverb: 0.12 })], rv('hall', 0.35, 0.5)),
 ];

@@ -180,3 +180,34 @@ test('atualização: preset refeito que você mudou continua como cópia', async
   await expect(page.getByRole('button', { name: /^Worship Piano \(seu\)/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Worship Piano/ })).toHaveCount(2);
 });
+
+const meter = (page: Page) => page.addInitScript(() => { const W = window.AudioWorkletNode; window.AudioWorkletNode = class extends W { constructor(c: BaseAudioContext, n: string, o?: AudioWorkletNodeOptions) { super(c, n, o); const a = c.createAnalyser(); a.fftSize = 8192; this.connect(a); (window as unknown as { __m: AnalyserNode }).__m = a; } }; });
+const level = (page: Page) => page.evaluate(() => { const b = new Float32Array(8192); (window as unknown as { __m: AnalyserNode }).__m.getFloatTimeDomainData(b); return Math.max(...b.map(Math.abs)); });
+
+test('bateria: tocar na tela, trocar de kit e usar a oitava grave do teclado', async ({ page }) => {
+  await fakeMidi(page); await meter(page); await ready(page);
+  await tab(page, 'Drums');
+  await expect(page.getByText('Toque mais embaixo')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: /^Kick/ }).click();
+  await expect.poll(() => level(page), { timeout: 5_000 }).toBeGreaterThan(0.05);
+  await page.getByRole('button', { name: 'Electronic', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Sub drop/ })).toBeVisible();
+  await expect(page.getByText('Toque mais embaixo')).toBeVisible({ timeout: 20_000 });
+  await page.getByText('Tocar nas teclas').click();
+  await page.waitForTimeout(6000); expect(await level(page)).toBeLessThan(0.02);
+  await send(page, 0x90, 36, 120);
+  await expect.poll(() => level(page), { timeout: 5_000 }).toBeGreaterThan(0.05);
+  await page.reload(); await tab(page, 'Drums');
+  await expect(page.getByRole('checkbox')).toBeChecked();
+});
+
+test('fita de bend aparece no solo e volta ao centro ao soltar; no piano some', async ({ page }) => {
+  await fakeMidi(page); await ready(page);
+  await expect(page.getByTestId('bend')).toBeHidden();
+  await page.getByRole('button', { name: /^Soul Lead/ }).click();
+  const f = page.getByTestId('bend'); await expect(f).toBeVisible();
+  const b = (await f.boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 30, { steps: 4 });
+  expect(Number(await f.getAttribute('aria-valuenow'))).toBeGreaterThan(0.1);
+  await page.mouse.up(); await expect(f).toHaveAttribute('aria-valuenow', '0');
+});

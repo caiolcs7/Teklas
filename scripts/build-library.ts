@@ -5,7 +5,7 @@ import { SR, type St, read, write, pool, slice, fadeOut, bounds, level, resample
 import { PATCHES, organF, reseed } from './synth';
 
 const src = process.argv[2], only = process.argv.slice(3);
-type Zone = { file: string; root: number; lo: number; hi: number; name: string };
+type Zone = { file: string; root: number; lo: number; hi: number; name: string; /** variação da mesma nota, para não repetir sempre a mesma gravação */ rr?: number };
 type Out = { id: string; root: number; velLow: number; velHigh: number; tune: number; gl: number; gr: number; lag: number; head: string; tail: string | null; headFrames: number; tailStart: number; totalFrames: number; tail2?: string | null; tail2Start?: number; loop?: [number, number]; mono?: boolean };
 type Ent = Out & { lev: number; c: number; k?: number; bal?: number };
 const PC: Record<string, number> = { c: 0, 'c#': 1, db: 1, d: 2, 'd#': 3, eb: 3, e: 4, f: 5, 'f#': 6, gb: 6, g: 7, 'g#': 8, ab: 8, a: 9, 'a#': 10, bb: 10, b: 11 };
@@ -43,7 +43,7 @@ async function build(id: string, s: Spec): Promise<void> {
   const out = join('public/samples', id); rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
   const zones = await s.zones(); const E: Ent[] = []; if (!zones.length) throw new Error(id);
   await pool(zones, async (z) => {
-    const raw = await read(z.file), [a, b] = bounds(raw), x = slice(raw, a, b), up = normal(x), n = x[0].length; const nm = `${z.root}v${z.lo}`;
+    const raw = await read(z.file), [a, b] = bounds(raw), x = slice(raw, a, b), up = normal(x), n = x[0].length; const nm = `${z.root}v${z.lo}${z.rr ? `r${z.rr}` : ''}`;
     const e = { id: `${id}:${nm}`, root: z.root, velLow: z.lo, velHigh: z.hi, tune: 0, gl: 1, gr: 1, lag: 0, tail: null as string | null, mono: s.mono || undefined, lev: 0, c: 0 } as Ent;
     const o = { mono: s.mono };
     if (s.loop) { // sustentado: laço longo com emenda, tudo na memória
@@ -73,7 +73,7 @@ function finish(id: string, E: Ent[], s: { ref?: number; tilt?: number }): void 
 }
 function save(id: string, E: Ent[], credit: string, release: unknown[] = []): void {
   E.sort((a, b) => a.velLow - b.velLow || a.root - b.root); const set = E.map(({ lev: _l, c: _c, k: _k, bal: _b, ...e }) => e);
-  writeFileSync(join('public/samples', id, 'manifest.json'), JSON.stringify({ version: `${id}-2`, instrument: id, credit, sets: { alta: set, leve: set }, release, pedal: [] }));
+  writeFileSync(join('public/samples', id, 'manifest.json'), JSON.stringify({ version: `${id}-${id === 'guitarra' ? 3 : 2}`, instrument: id, credit, sets: { alta: set, leve: set }, release, pedal: [] }));
 }
 async function synth(id: string): Promise<void> {
   const p = PATCHES[id], out = join('public/samples', id); rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); const E: Ent[] = []; const roots: number[] = []; for (let r = p.lo; r <= p.hi; r += p.step) roots.push(r);
@@ -115,14 +115,14 @@ async function bells(): Promise<Zone[]> {
     const pan = [0, 0.3, -0.25], y = [0, 1].map((c) => Float32Array.from({ length: n }, (_, i) => P.reduce((s, p, k) => s + (p[c][i] ?? 0) * (1 + (c ? pan[k] : -pan[k])), 0))) as St; let pk = 0; for (const c of y) for (const v of c) pk = Math.max(pk, Math.abs(v));
     const f = join(tmp, `${tag}-${r}.wav`); await write(f, fadeOut(y.map((c) => c.map((v) => (v * 0.8) / pk)) as St, SR), { wav: true }); out.push({ file: f, root: r, lo, hi, name: `${tag}-${r}` }); }); return out;
 }
-const KB = 'karoryfer.black-and-blue-basses/Samples/darkblack/reg', KG = 'karoryfer.black-and-green-guitars/Samples/green/ord';
+const KB = 'karoryfer.black-and-blue-basses/Samples/darkblack/reg', KG = 'karoryfer.black-and-green-guitars/Samples/black';
 const HR = 'Headroom Piano (Yamaha C3), de Bengt Nilsson (CC BY 4.0), mapeado por kinwie.';
 const SPECS: Record<string, Spec> = {
   headroom: { zones: () => headroom(1, 0.55, 'palco'), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: HR },
   'headroom-sala': { zones: () => headroom(0.35, 1, 'sala'), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: HR },
   // os nomes da Karoryfer estão uma oitava acima do som real
   baixo: { zones: async () => (await folder(join(src, KB), /_([a-g]b?)(\d)_(p|mp|mf|f)_rr1\.wav$/, [['p', 1, 40], ['mp', 41, 72], ['mf', 73, 104], ['f', 105, 127]], 0)).filter((z) => z.root % 2 === 0), mono: true, tilt: 0.3, credit: 'Baixo: Black And Blue Basses, de Karoryfer Samples (CC0).' },
-  guitarra: { zones: async () => (await folder(join(src, KG), /_([a-g]b?)(\d)_(p|mf|f)_rr1\.wav$/, [['p', 1, 58], ['mf', 59, 100], ['f', 101, 127]], 0)).filter((z) => z.root % 2 === 0), mono: true, tilt: 0.4, credit: 'Guitarra (Gretsch Anniversary): Black And Green Guitars, de Karoryfer Samples (CC0).' },
+  guitarra: { zones: async () => (await Promise.all([1, 2].map(async (rr) => (await folder(join(src, KG, 'ord'), new RegExp(`_([a-g]b?)(\\d)_(p|mf|f)_rr${rr}\\.wav$`), [['p', 1, 52], ['mf', 53, 98], ['f', 99, 127]], 0)).map((z) => ({ ...z, rr: rr - 1 }))))).flat().filter((z) => z.root % 2 === 0), rel: async () => (await folder(join(src, KG, 'rel'), /_([a-g]b?)(\d)_(rr1)\.wav$/, [['rr1', 1, 127]], 0)).filter((z) => z.root % 2 === 0), mono: true, tilt: 0.4, credit: 'Guitarra: Black And Green Guitars, de Karoryfer Samples (CC0).' },
   sinos: { zones: bells, credit: 'Sinos montados a partir da Versilian Community Sample Library (CC0).' },
   tubulares: { zones: () => folder(join(src, 'VCSL/Idiophones/Struck Idiophones/Tubular Bells 2'), /_([A-G]#?)(\d)_(v\d)/, [['v2', 1, 70], ['v4', 71, 127]], 1), partial: () => 2, credit: 'Sinos tubulares da Versilian Community Sample Library (CC0).' },
   rhodes: { zones: async () => sfz(join(src, 'jlearman.jRhodes3d'), 'jRhodes3d-mono-no-xfade.sfz', 'jRhodes3d-mono'), mono: true, credit: 'Baseado em jRhodes3d, de Jeff Learman (CC BY 4.0), github.com/sfzinstruments/jlearman.jRhodes3d.' },
