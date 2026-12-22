@@ -13,10 +13,12 @@ export class AudioEngine {
   needCb: (id: string) => void = () => {};
   /** tempo de ida do MIDI até o worklet processar (ms), média móvel */
   midiMs = 0;
-  private pings = new Map<number, number>();
+  private pings = new Map<number, number>(); private ear: AnalyserNode; private wave = new Float32Array(1024);
+  private rec: { m: MediaRecorder; out: MediaStreamAudioDestinationNode; parts: Blob[] } | null = null;
   private pingId = 0;
 
   private constructor(readonly ctx: AudioContext, private node: AudioWorkletNode) {
+    this.ear = ctx.createAnalyser(); this.ear.fftSize = 1024; node.connect(this.ear); // ramo paralelo: não acrescenta atraso à saída
     node.port.onmessage = (e) => {
       const m = e.data;
       if (m.t === 'notes') this.notesCb(m.on);
@@ -88,6 +90,21 @@ export class AudioEngine {
   drums(inst: string, vol: number, fx: LayerFx, keys: boolean): void { this.node.port.postMessage({ t: 'drums', inst, vol, fx, keys }); }
   hit(pad: number, vel: number): void { this.node.port.postMessage({ t: 'hit', pad, vel }); }
   setMono(on: boolean): void { this.node.port.postMessage({ t: 'mono', on }); }
+  freeze(on: boolean): void { this.node.port.postMessage({ t: 'freeze', on }); }
+  setBand(on: boolean): void { this.node.port.postMessage({ t: 'band', on }); }
+  /** pico atual da saída, 0 a 1 */
+  level(): number { this.ear.getFloatTimeDomainData(this.wave); let p = 0; for (const x of this.wave) { const a = Math.abs(x); if (a > p) p = a; } return p; }
+  /** grava a saída num ramo paralelo, sem mexer no caminho do som */
+  startRec(): void {
+    if (this.rec) return;
+    const out = this.ctx.createMediaStreamDestination(), type = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus'].find((t) => MediaRecorder.isTypeSupported(t));
+    this.node.connect(out); const m = new MediaRecorder(out.stream, { mimeType: type, audioBitsPerSecond: 256_000 }), parts: Blob[] = [];
+    m.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); }; m.start(1000); this.rec = { m, out, parts };
+  }
+  stopRec(): Promise<Blob | null> {
+    const r = this.rec; this.rec = null; if (!r) return Promise.resolve(null);
+    return new Promise((res) => { r.m.onstop = () => { this.node.disconnect(r.out); res(r.parts.length ? new Blob(r.parts, { type: r.m.mimeType }) : null); }; r.m.stop(); });
+  }
   panic(): void { this.node.port.postMessage({ t: 'panic' }); }
   outputMs(): number { return ((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000; }
   onNotes(cb: (n: number[]) => void): void { this.notesCb = cb; }

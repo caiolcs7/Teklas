@@ -48,6 +48,6 @@ const arg = process.argv.slice(2), solo = arg[0] === 'solo', keys = arg[0] === '
 const list: Preset[] = solo || keys ? Object.keys(INSTRUMENTS).filter((i) => arg.length < 2 || arg.includes(i)).map((i) => ({ ...FACTORY[0], id: `i-${i}`, name: i, comp: solo ? 0.5 : 0, layers: [{ ...FACTORY[0].layers[0], instrument: i, fx: defaultFx() }] })) : FACTORY.filter((x) => !arg.length || arg.includes(x.id));
 for (const p of list) {
   if (keys) { const out: number[] = []; for (let n = 40; n <= 88; n++) { const { L, R } = render(p, [[0, 0x90, n, 85]], 1, true); let q = 0; for (let i = 0; i < L.length; i++) q += L[i] ** 2 + R[i] ** 2; out.push(db(Math.sqrt(q / L.length / 2))); } const st = out.slice(1).map((x, i) => Math.abs(x - out[i])); console.log(p.name.padEnd(20), 'maior salto entre teclas', Math.max(...st).toFixed(1), 'dB em', 41 + st.indexOf(Math.max(...st))); cache.clear(); man.clear(); continue; }
-  const { L, R, load: cpu, vmax } = render(p, song(80, 13), 14); const m = lufs(L, R, `mix-${p.id}`), M = L.map((x, i) => (x + R[i]) / 2), mm = lufs(M, M, `mono-${p.id}`);
+  const { L, R, load: cpu, vmax } = render(p, song(80, +(process.env.SECS ?? 13)), +(process.env.SECS ?? 13) + 1); const m = lufs(L, R, `mix-${p.id}`), M = L.map((x, i) => (x + R[i]) / 2), mm = lufs(M, M, `mono-${p.id}`);
   console.log(p.name.padEnd(20), `${m.I.toFixed(1)} LUFS`, `pico ${m.TP.toFixed(1)}`, `mono ${(mm.I - m.I).toFixed(1)}`, `vozes ${vmax}`, `CPU ${(cpu * 100).toFixed(1)}%`, '|', bands(L)); cache.clear(); man.clear();
 }

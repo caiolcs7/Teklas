@@ -32,6 +32,10 @@ export type EngineMsg =
   | { t: 'drums'; inst: string; vol: number; fx: LayerFx; keys: boolean }
   | { t: 'hit'; pad: number; vel: number }
   | { t: 'lite'; on: boolean }
+  /** segura a cauda do reverb como um pad sem fim */
+  | { t: 'freeze'; on: boolean }
+  /** mixagem para tocar com banda */
+  | { t: 'band'; on: boolean }
   | { t: 'panic' };
 
 export type EngineOut =
@@ -100,7 +104,7 @@ export class EngineCore {
   private droneStrip: Strip | null = null; private droneId: string | null = null; private droneWait = false; private droneFade = 3; private drones: SamplerVoice[] = [];
   private hits: SamplerVoice[] = []; private drumStrip: Strip | null = null; private drumKeys = false; private turn = 0;
   private bendNow = 0; private bendPrev = 0; private bendFrom = 0; private bendTo = 0; private bendP = 1; private bendStep = 1; private bendKeys: { note: number; semi: number; secs: number }[] = []; private vibKeys = new Set<number>(); private vibWheel = 0; private vibAmt = 0; private vibPh = 0; private bendOut = 0; private bendPedal = false;
-  private frames = 0; private strumAt = -1e9; private strumN = 0;
+  private band = false; private frames = 0; private strumAt = -1e9; private strumN = 0;
   notesVersion = 0;
   readonly stats = { hardStops: 0, releaseHits: 0, pedalHits: 0, tailMiss: 0 };
 
@@ -134,6 +138,8 @@ export class EngineCore {
       case 'drone': this.setDrone(m.id, m.vol, m.fx, m.fade, m.prof); break;
       case 'drums': this.setDrums(m.inst, m.vol, m.fx, m.keys); break;
       case 'hit': if (this.drumStrip) this.hit(this.drumStrip, m.pad, m.vel); break;
+      case 'freeze': this.master.freeze(m.on); break;
+      case 'band': this.band = m.on; if (this.preset) this.setPreset(this.preset); break;
       case 'panic': this.panic(); break;
       case 'midi':
         if (this.precise && m.at !== undefined) this.queue.push({ d: m.d, at: m.at });
@@ -170,7 +176,7 @@ export class EngineCore {
     for (const [id, c] of this.strips) { const l = p.layers.find((x) => x.id === id); if (!same || !l || l.instrument !== c.inst) { this.retire(c); this.strips.delete(id); } }
     for (const l of p.layers) {
       let c = this.strips.get(l.id); const fresh = !c;
-      if (!c) { c = new Strip(this.sampleRate, l); this.strips.set(l.id, c); } else c.set(l.fx, l.synth);
+      if (!c) { c = new Strip(this.sampleRate, l); this.strips.set(l.id, c); } c.band = this.band; c.set(l.fx, l.synth, fresh, p.bpm);
       c.gain.set(this.gainOf(l.volume, l.instrument), l.pan); if (fresh) c.gain.snap();
     }
     if (!same) { this.arp.clear(); this.bendKeys.length = 0; this.vibKeys.clear(); this.bendPedal = false; this.bendTarget(0, 0.05); }
@@ -270,7 +276,7 @@ export class EngineCore {
   }
 
   private noteOn(phys: number, vel: number): void {
-    const p = this.preset; if (!p) return;
+    const p = this.preset; if (!p) return; if (!this.held.size && !this.pedal) for (const c of this.strips.values()) c.downbeat();
     if (this.drumKeys && phys >= 36 && phys < 48) { if (this.drumStrip) this.hit(this.drumStrip, phys - 36, vel); this.held.set(phys, []); this.notesVersion++; return; }
     if (this.bendKey(phys, vel)) return;
     if (!p.arp.on) { this.trigger(phys, phys, vel); return; }
@@ -389,7 +395,7 @@ export class EngineCore {
     this.arp.clear();
     for (const c of this.monos.values()) c.stack.length = 0;
     for (const v of this.drones) if (v.active) v.fadeOut(0.15);
-    this.droneId = null; this.droneWait = false;
+    this.droneId = null; this.droneWait = false; this.master.freeze(false, 0.1);
     for (const v of this.hits) if (v.active) v.fadeOut(0.02);
     this.bendKeys.length = 0; this.vibKeys.clear(); this.vibWheel = 0; this.bendPedal = false; this.bendTarget(0, 0.02);
     this.queue.length = 0;

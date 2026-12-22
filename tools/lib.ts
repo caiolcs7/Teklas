@@ -22,7 +22,7 @@ export function fullRef(id: string, e: ManifestEntry): SampleRef {
   const join = (a: Float32Array[], b: Float32Array[], at: number) => a.map((c, k) => { const o = new Float32Array(at + b[k].length), ov = c.length - at; o.set(c.subarray(0, at)); for (let i = 0; i < b[k].length; i++) { const w = Math.min(1, i / ov); o[at + i] = (c[at + i] ?? 0) * (1 - w) + b[k][i] * w; } return o; });
   if (e.tail) x = join(x, decode(e.tail, id), e.tailStart); if (e.tail2) x = join(x, decode(e.tail2, id), e.tailStart + (e.tail2Start ?? 0));
   const d = x.map(toInt16); if (e.loop) d.forEach((h) => sealLoop(h, ...e.loop!));
-  return { ...staticSample(e.id, e.root, d, SR), velLow: e.velLow, velHigh: e.velHigh, tune: e.tune, gl: e.gl, gr: e.gr, lag: e.lag, loop: e.loop };
+  return { ...staticSample(e.id, e.root, d, SR), velLow: e.velLow, velHigh: e.velHigh, tune: e.tune, gl: e.gl, gr: e.gr, lag: e.lag, on: e.on, hs: e.hs, su: e.su, loop: e.loop };
 }
 export const db = (x: number) => 20 * Math.log10(x + 1e-12);
 export function rms(x: Float32Array, a = 0, b = x.length): number { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); }
@@ -39,4 +39,10 @@ export function power(x: Float32Array, at: number, n: number): Float64Array {
   for (let i = 0; i < n; i++) re[i] = (x[at + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
   fft(re, im);
   return Float64Array.from({ length: n / 2 }, (_, i) => re[i] ** 2 + im[i] ** 2);
+}
+
+/** ponderação K (BS.1770) a 48 kHz: aproxima a sonoridade percebida */
+export function kw(x: Float32Array): Float32Array {
+  const bi = (y: Float32Array, b: number[], a: number[]) => { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; const o = new Float32Array(y.length); for (let i = 0; i < y.length; i++) { const v = b[0] * y[i] + b[1] * x1 + b[2] * x2 - a[0] * y1 - a[1] * y2; x2 = x1; x1 = y[i]; y2 = y1; y1 = v; o[i] = v; } return o; };
+  return bi(bi(x, [1.53512485958697, -2.69169618940638, 1.19839281085285], [-1.69065929318241, 0.73248077421585]), [1, -2, 1], [-1.99004745483398, 0.99007225036621]);
 }

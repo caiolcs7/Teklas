@@ -17,7 +17,8 @@ export const BEATS: Record<Beat, number> = { '1/2': 2, '1/4': 1, '1/8.': 0.75, '
 export const delaySecs = (time: DelayTime, bpm: number): number => (time === 'slap' ? 0.095 : (60 / bpm) * BEATS[time]);
 export const defaultFx = (): LayerFx => ({
   eq: { low: 0, mid: 0, high: 0 }, drive: { on: false, drive: 0.3, tone: 0.5, mix: 1 }, comp: { on: false, amount: 0.4 },
-  chorus: { on: false, rate: 0.35, depth: 0.5, mix: 0.6 }, phaser: { on: false, rate: 0.3, depth: 0.7, feedback: 0.4, mix: 0.7 }, tremolo: { on: false, rate: 0.7, depth: 0.5, spread: 1 }, rotary: { on: false, fast: false, mix: 1 }, delay: 0, reverb: 0.4,
+  chorus: { on: false, rate: 0.35, depth: 0.5, mix: 0.6 }, phaser: { on: false, rate: 0.3, depth: 0.7, feedback: 0.4, mix: 0.7 }, tremolo: { on: false, rate: 0.7, depth: 0.5, spread: 1 }, rotary: { on: false, fast: false, mix: 1 },
+  wah: { on: false, sens: 0.5, peak: 0.5, mix: 0.8 }, tape: { on: false, wow: 0.4, age: 0.4 }, pump: { on: false, amount: 0.6, rate: '1/4' }, delay: 0, reverb: 0.4,
 });
 export const defaultSynth = (): SynthCfg => ({ cutoff: 0, reso: 0, attack: 0, release: 0.5, glide: 0, vibrato: 0 });
 
@@ -26,7 +27,7 @@ export function defaultPreset(): Preset {
     schema: 1, id: 'default', name: 'Piano de palco', layers: [defaultLayer(0)],
     zones: [], globalTranspose: 0, velocityCurve: 'normal', masterVolume: 0.9,
     reverb: { type: 'hall', decay: 0.45, predelay: 0.1, damp: 0.45, lowcut: 0.4, mix: 0.6 }, delay: { time: '1/8.', feedback: 0.35, tone: 0.5, mix: 0.6 },
-    arp: { on: false, mode: 'up', rate: '1/16', octaves: 2, gate: 0.6, swing: 0, hold: false }, bpm: 72, comp: 0.4, bend: { keys: false, pedal: false },
+    arp: { on: false, mode: 'up', rate: '1/16', octaves: 2, gate: 0.6, swing: 0, hold: false }, bpm: 72, comp: 0.4, tone: 0, bend: { keys: false, pedal: false },
   };
 }
 
@@ -80,7 +81,7 @@ export function validatePreset(x: unknown): Preset {
       pan: clamp(l.pan, -1, 1, 0),
       velMin: Math.min(a, b), velMax: Math.max(a, b),
       zoneId: typeof l.zoneId === 'number' && zones.some((z) => z.id === l.zoneId) ? l.zoneId : null,
-      fx: fx(l.fx), synth: merge(defaultSynth(), l.synth, 0, 1, { cutoff: [-1, 1], reso: [-1, 1], attack: [0, 3] }), arp: l.arp !== false,
+      fx: (() => { const f = fx(l.fx); return f.pump.rate in BEATS ? f : { ...f, pump: { ...f.pump, rate: '1/4' as Beat } }; })(), synth: merge(defaultSynth(), l.synth, 0, 1, { cutoff: [-1, 1], reso: [-1, 1], attack: [0, 3] }), arp: l.arp !== false,
     };
   });
   return {
@@ -94,6 +95,6 @@ export function validatePreset(x: unknown): Preset {
     reverb: pickOf(merge(d.reverb, o.reverb ?? (old.space && { type: SPACE_OLD[old.space.type ?? ''], decay: old.space.decay, mix: old.space.level })), 'type', SPACES, d.reverb.type),
     delay: pickOf(merge(d.delay, o.delay ?? (old.echo && { time: old.echo.beat, feedback: old.echo.feedback, mix: old.echo.level })), 'time', [...(Object.keys(BEATS) as Beat[]), 'slap'], d.delay.time),
     arp: (() => { const a = pickOf(pickOf(merge(d.arp, o.arp, 0, 1, { octaves: [1, 4] }), 'mode', ARPS, 'up'), 'rate', Object.keys(BEATS) as Beat[], '1/16'); return { ...a, octaves: Math.round(a.octaves) }; })(),
-    bpm: Math.round(clamp(o.bpm, 40, 220, d.bpm)), comp: clamp(o.comp, 0, 1, d.comp), bend: merge(d.bend, o.bend),
+    bpm: Math.round(clamp(o.bpm, 40, 220, d.bpm)), comp: clamp(o.comp, 0, 1, d.comp), tone: clamp(o.tone, -1, 1, 0), bend: merge(d.bend, o.bend),
   };
 }

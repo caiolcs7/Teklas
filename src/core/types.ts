@@ -32,6 +32,12 @@ export type LayerFx = {
   phaser: { on: boolean; rate: number; depth: number; feedback: number; mix: number };
   tremolo: { on: boolean; rate: number; depth: number; spread: number };
   rotary: { on: boolean; fast: boolean; mix: number };
+  /** filtro que abre com a força do toque */
+  wah: { on: boolean; sens: number; peak: number; mix: number };
+  /** fita: flutuação de afinação e envelhecimento do agudo, sem saturar */
+  tape: { on: boolean; wow: number; age: number };
+  /** o volume respira no tempo da música, como se o bumbo o empurrasse */
+  pump: { on: boolean; amount: number; rate: Beat };
   delay: number; reverb: number; // envios
 };
 /** Ajustes do sintetizador sobre a receita: cutoff/reso -1..1; attack em s; o resto 0..1 */
@@ -55,6 +61,8 @@ export type Preset = {
   arp: ArpCfg;
   bpm: number;
   comp: number;
+  /** cor geral: -1 escuro, 1 brilhante */
+  tone: number;
   /** bend sem roda: teclas graves como comando, e/ou o pedal de sustain */
   bend: { keys: boolean; pedal: boolean };
 };

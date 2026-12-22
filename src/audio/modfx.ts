@@ -1,4 +1,5 @@
 import type { LayerFx } from '../core/types';
+import { BEATS } from '../core/preset';
 import { Held } from './level';
 const TAU = 2 * Math.PI;
 
@@ -94,4 +95,39 @@ export class Comp extends Insert {
   constructor(sr: number) { super(sr); this.held = new Held(sr, 0.06); this.at = 1 - Math.exp(-1 / (0.015 * sr)); this.rt = 1 - Math.exp(-1 / (0.5 * sr)); }
   cfg(c: LayerFx['comp'], snap: boolean): void { this.k = 4 + c.amount * 55; this.m = 1 + c.amount * 1.7; this.set(c.on, 1, snap); }
   protected tick(a: number, b: number): void { const p = this.held.tick(a * a + b * b); this.e += (p - this.e) * (p > this.e ? this.at : this.rt) + 1e-24; this.e2 += (this.e - this.e2) * this.at; const g = this.m / Math.sqrt(1 + this.e2 * this.k); this.x = a * g; this.y = b * g; }
+}
+/** Auto-Wah: filtro ressonante que abre com a força do toque. SENS = quanto abre, PEAK = ressonância. */
+export class Wah extends Insert {
+  private e = 0; private sens = 0.5; private k = 0.4; private a1 = 0; private a2 = 0; private a3 = 0; private z = new Float64Array(4); private atk: number; private rel: number;
+  constructor(sr: number) { super(sr); this.atk = 1 - Math.exp(-1 / (0.006 * sr)); this.rel = 1 - Math.exp(-1 / (0.16 * sr)); }
+  cfg(c: LayerFx['wah'], snap: boolean): void { this.sens = c.sens; this.k = 1 / (1.2 * 5 ** c.peak); this.set(c.on, c.mix, snap); }
+  protected tick(a: number, b: number): void {
+    const p = Math.max(Math.abs(a), Math.abs(b)); this.e += (p - this.e) * (p > this.e ? this.atk : this.rel); const { z, k } = this;
+    if ((this.w++ & 7) === 0) { const v = Math.min(1, this.e * (1.5 + 9 * this.sens)), g = Math.tan((Math.PI * 330 * 2 ** (3.1 * v ** 0.7 * (0.35 + 0.65 * this.sens))) / this.sr); this.a1 = 1 / (1 + g * (g + k)); this.a2 = g * this.a1; this.a3 = g * this.a2; }
+    const run = (x: number, o: number) => { const v3 = x - z[o + 1], v1 = this.a1 * z[o] + this.a2 * v3, v2 = z[o + 1] + this.a2 * z[o] + this.a3 * v3; z[o] = 2 * v1 - z[o] + 1e-20; z[o + 1] = 2 * v2 - z[o + 1]; return v1 * (0.55 + k) + v2 * 0.55; };
+    this.x = run(a, 0) * 1.5; this.y = run(b, 2) * 1.5;
+  }
+}
+/** Tape: WOW balança a afinação devagar, AGE arredonda o agudo e engorda o grave. Não satura; o atraso é de 1 a 2 ms. */
+export class Tape extends Insert {
+  private l = new Float32Array(1024); private r = new Float32Array(1024); private p = 0; private q = 0; private wow = 0.4; private lo = 0.1; private bump = 0; private k = 0.8; private t = new Float64Array(6);
+  constructor(sr: number) { super(sr, sr * 0.005); this.lo = 1 - Math.exp((-TAU * 120) / sr); }
+  cfg(c: LayerFx['tape'], snap: boolean): void { this.wow = c.wow; this.bump = 0.35 * c.age; this.k = 1 - Math.exp((-TAU * 19000 * 0.22 ** c.age) / this.sr); this.set(c.on, 1, snap); }
+  protected tick(a: number, b: number): void {
+    const M = 1023, { l, r, w, sr, t, k, bump } = this; l[w & M] = a; r[w & M] = b; this.p += (TAU * 0.63) / sr; if (this.p > TAU) this.p -= TAU; this.q += (TAU * 6.1) / sr; if (this.q > TAU) this.q -= TAU;
+    const d = sr * 0.00085 * this.wow, f = sr * 0.00003 * this.wow, s = Math.sin(this.q) * f, c = 2 + d + f; let x = rd(l, w - c - d * Math.sin(this.p) - s, M), y = rd(r, w - c - d * Math.sin(this.p + 0.5) - s, M);
+    t[0] += (x - t[0]) * this.lo; t[1] += (y - t[1]) * this.lo; x += t[0] * bump; y += t[1] * bump; t[2] += (x - t[2]) * k; t[3] += (t[2] - t[3]) * k; t[4] += (y - t[4]) * k; t[5] += (t[4] - t[5]) * k; this.x = t[3]; this.y = t[5]; this.w++;
+  }
+}
+/** Pump: volume que respira no tempo da música. A batida começa no primeiro acorde tocado depois do silêncio. */
+export class Pump extends Insert {
+  private p = 1; private step = 0; private amt = 0.6; private g = 1; private kg: number;
+  constructor(sr: number) { super(sr); this.kg = 1 - Math.exp(-1 / (0.004 * sr)); }
+  cfg(c: LayerFx['pump'], bpm: number, snap: boolean): void { this.amt = c.amount; this.step = bpm / (60 * BEATS[c.rate] * this.sr); this.set(c.on, 1, snap); }
+  private free = false;
+  /** o acorde marca o tempo 1 e entra inteiro; a primeira queda vem na batida seguinte */
+  restart(): void { this.p = 0; this.free = true; }
+  protected tick(a: number, b: number): void {
+    this.p += this.step; if (this.p >= 1) { this.p -= 1; this.free = false; } const d = this.free ? 0 : Math.max(0, 1 - this.p / 0.8), t = 1 - this.amt * 0.95 * d * d * (3 - 2 * d); this.g += (t - this.g) * this.kg; const g = this.g * (1 + 0.3 * this.amt); this.x = a * g; this.y = b * g;
+  }
 }

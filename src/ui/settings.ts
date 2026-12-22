@@ -1,9 +1,10 @@
 import type { Eq } from '../core/instruments';
 import type { Quality } from '../samples/manifest';
+import { emptySet, type Setlist } from '../core/setlist';
 
-export type Settings = { quality: 'auto' | Quality; lowLatency: boolean; precise: boolean; mono: boolean };
+export type Settings = { quality: 'auto' | Quality; lowLatency: boolean; precise: boolean; mono: boolean; /** mixagem para tocar com banda */ band: boolean };
 const KEY = 'teklas:settings';
-const DEF: Settings = { quality: 'auto', lowLatency: true, precise: false, mono: false };
+const DEF: Settings = { quality: 'auto', lowLatency: true, precise: false, mono: false, band: false };
 
 export function loadSettings(): Settings {
   try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...DEF }; }
@@ -11,6 +12,12 @@ export function loadSettings(): Settings {
 export function saveSettings(s: Settings): void {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* sem armazenamento */ }
 }
+
+/** repertório e favoritos */
+export function loadSet(): Setlist { try { const s = JSON.parse(localStorage.getItem('teklas:set') ?? ''); return { ids: s.ids.filter((x: unknown) => typeof x === 'string'), pos: Number.isInteger(s.pos) ? s.pos : -1 }; } catch { return emptySet(); } }
+export function saveSet(s: Setlist): void { try { localStorage.setItem('teklas:set', JSON.stringify(s)); } catch { /* sem armazenamento */ } }
+export function loadFavs(): string[] { try { const f = JSON.parse(localStorage.getItem('teklas:favs') ?? '[]'); return Array.isArray(f) ? f.filter((x) => typeof x === 'string') : []; } catch { return []; } }
+export function saveFavs(f: string[]): void { try { localStorage.setItem('teklas:favs', JSON.stringify(f)); } catch { /* sem armazenamento */ } }
 
 export type PadCfg = { sound: string; vol: number; tone: number; reverb: number; fade: number; use: PadUse };
 /** lugar do pad na mixagem: sozinho, com a banda, ou por baixo da fala */

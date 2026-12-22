@@ -15,7 +15,7 @@ function strip(f: number, fx: Partial<LayerFx> = {}, a = 0.05, change?: Partial<
   const e = (x: number[]) => { let s = 0; for (let i = 32000; i < x.length; i++) s += x[i] ** 2; return s / (x.length - 32000); }; return { db: 10 * Math.log10((2 * e(L)) / (a * a)), L, R };
 }
 const curve = (x: number[], a: number, b: number) => { let m = 0; for (let i = a; i < b; i++) m = Math.max(m, Math.abs(x[i] - 2 * x[i - 1] + x[i - 2])); return m; };
-const D = defaultFx(), ON: [string, Partial<LayerFx>][] = [['chorus', { chorus: { ...D.chorus, on: true } }], ['phaser', { phaser: { ...D.phaser, on: true } }], ['tremolo', { tremolo: { ...D.tremolo, on: true } }], ['rotary', { rotary: { on: true, fast: true, mix: 1 } }], ['drive', { drive: { on: true, drive: 0.3, tone: 0.7, mix: 1 } }], ['comp', { comp: { on: true, amount: 0.6 } }]];
+const D = defaultFx(), ON: [string, Partial<LayerFx>][] = [['chorus', { chorus: { ...D.chorus, on: true } }], ['phaser', { phaser: { ...D.phaser, on: true } }], ['tremolo', { tremolo: { ...D.tremolo, on: true } }], ['rotary', { rotary: { on: true, fast: true, mix: 1 } }], ['drive', { drive: { on: true, drive: 0.3, tone: 0.7, mix: 1 } }], ['comp', { comp: { on: true, amount: 0.6 } }], ['wah', { wah: { on: true, sens: 0.5, peak: 0.5, mix: 1 } }], ['tape', { tape: { on: true, wow: 1, age: 0.5 } }], ['pump', { pump: { on: true, amount: 0.6, rate: '1/8' } }]];
 
 describe('Canal da camada', () => {
   it('EQ age só na sua região', () => {
@@ -27,6 +27,24 @@ describe('Canal da camada', () => {
     const y = strip(440, {}, 0.2, fx), lim = Math.max(curve(y.L, 10000, 31000), curve(x.L, 40000, 64000)) * 2.5; expect(curve(y.L, 31900, 64000)).toBeLessThan(lim);
   });
   it('vários efeitos ao mesmo tempo', () => { const x = strip(440, Object.assign({}, ...ON.map((o) => o[1])), 0.2); expect(x.L.every((v) => Number.isFinite(v) && Math.abs(v) < 2)).toBe(true); });
+  it('Auto-Wah abre com a força do toque', () => {
+    const wah = { ...D.wah, on: true, mix: 1, sens: 0.6 }, g = (f: number, a: number) => strip(f, { wah }, a).db; // agudo passa no toque forte e fecha no fraco
+    expect(g(1600, 0.3) - g(1600, 0.01)).toBeGreaterThan(8);
+  });
+  it('Tape balança a afinação, arredonda o agudo e não distorce', () => {
+    const t = { on: true, wow: 1, age: 0.8 }; expect(strip(9000, { tape: t }).db).toBeLessThan(-3); expect(strip(100, { tape: t }).db).toBeGreaterThan(0.5);
+    const { L } = strip(1000, { tape: { on: true, wow: 1, age: 0 } }, 0.3); const z: number[] = []; for (let i = 20000; i < L.length; i++) if (L[i - 1] < 0 && L[i] >= 0) z.push(i - L[i] / (L[i] - L[i - 1]));
+    const per = z.slice(1).map((v, i) => v - z[i]), dev = 1200 * Math.log2(Math.max(...per) / Math.min(...per)); expect(dev).toBeGreaterThan(4); expect(dev).toBeLessThan(30);
+  });
+  it('Pump: o primeiro acorde entra inteiro e a queda vem na batida seguinte', () => {
+    const y = defaultSynth(), fx = { ...defaultFx(), pump: { on: true, amount: 0.8, rate: '1/4' as const } }, c = new Strip(SR, { ...defaultLayer(0), instrument: 'x', fx }); c.set(fx, y, true, 120); c.downbeat(); const e: number[] = [];
+    for (let b = 0; b < 750; b++) { c.L.fill(0); c.R.fill(0); for (let i = 0; i < 128; i++) c.L[i] = c.R[i] = 0.2 * Math.sin((b * 128 + i) / 8); c.process(true, false); e.push(Math.max(...c.L)); }
+    const at = (s: number) => e[Math.round((s * SR) / 128)]; expect(at(0.05)).toBeGreaterThan(0.2); expect(at(0.52)).toBeLessThan(at(0.45) * 0.4); expect(at(0.95)).toBeGreaterThan(at(0.52) * 2); expect(at(1.02)).toBeLessThan(at(0.95) * 0.4);
+  });
+  it('modo Banda abre o grave dos teclados e deixa o baixo inteiro', () => {
+    const lv = (inst: string, f: number, band: boolean) => { const c = new Strip(SR, { ...defaultLayer(0), instrument: inst }); c.band = band; c.set(defaultFx(), defaultSynth(), true); let s = 0; for (let b = 0; b < 300; b++) { for (let i = 0; i < 128; i++) c.L[i] = c.R[i] = 0.05 * Math.sin((2 * Math.PI * f * (b * 128 + i)) / SR); c.process(true, false); if (b > 200) for (const v of c.L) s += v * v; } return 10 * Math.log10(s); };
+    expect(lv('dx', 65, true) - lv('dx', 65, false)).toBeLessThan(-5); expect(Math.abs(lv('dx', 1000, true) - lv('dx', 1000, false))).toBeLessThan(1.5); expect(Math.abs(lv('baixo', 65, true) - lv('baixo', 65, false))).toBeLessThan(0.1);
+  });
   it('desligado não muda o som', () => { const x = strip(440, {}, 0.2); expect(Math.abs(x.db)).toBeLessThan(0.1); });
 });
 
@@ -41,6 +59,18 @@ describe('Master', () => {
   it('trocar o ambiente deixa a cauda anterior terminar', () => {
     const x = m({ reverb: { ...R0, type: 'cathedral', decay: 0.5, mix: 1 } }); for (let b = 0; b < 200; b++) { const l = Z().fill(0), r = Z(); for (let i = 0; i < 128; i++) x.revL[i] = x.revR[i] = l[i] = r[i] = 0.2 * Math.sin((b * 128 + i) / 11); x.process(l, r); }
     x.revL.fill(0); x.revR.fill(0); const e = () => { let s = 0; for (let b = 0; b < 20; b++) { const l = Z(); l[0] = 1e-5; x.process(l, Z()); for (const v of l) s += v * v; } return s; }; const before = e(); x.set(cfg({ reverb: { ...R0, type: 'room', decay: 0, mix: 1 } })); expect(e()).toBeGreaterThan(before * 0.2);
+  });
+  it('Freeze segura o acorde por minutos, limpo, e solta sem corte', () => {
+    const x = m({ reverb: { ...R0, type: 'hall', mix: 0.5 } }); const run = (secs: number, amp: number) => { let s = 0, pk = 0, n = 0; for (let b = 0; b < (secs * SR) / 128; b++) { const l = Z(), r = Z(); for (let i = 0; i < 128; i++) x.revL[i] = x.revR[i] = l[i] = r[i] = amp * (Math.sin((b * 128 + i) / 30) + Math.sin((b * 128 + i) / 24)); x.process(l, r); for (const v of l) { s += v * v; n++; pk = Math.max(pk, Math.abs(v)); } } return [10 * Math.log10(s / n + 1e-20), pk]; };
+    run(1.5, 0.1); x.freeze(true); expect(x.frozen).toBe(true); run(3, 0); const [a] = run(1, 0); run(60, 0); const [b, pk] = run(1, 0); expect(a).toBeGreaterThan(-45); expect(Math.abs(b - a)).toBeLessThan(3); expect(pk).toBeLessThan(0.7);
+    x.freeze(false); expect(x.frozen).toBe(false); run(2, 0); expect(run(0.5, 0)[0]).toBeLessThan(-80);
+  });
+  it('Freeze ligado antes de tocar espera o acorde', () => {
+    const x = m({ reverb: { ...R0, mix: 0 } }); x.freeze(true); let last = 0; for (let b = 0; b < 1500; b++) { const l = Z(), r = Z(); if (b > 50 && b < 500) for (let i = 0; i < 128; i++) l[i] = r[i] = 0.2 * Math.sin((b * 128 + i) / 30); x.revL.fill(0); x.revR.fill(0); x.process(l, r); last = Math.max(...l.map(Math.abs)); } expect(last).toBeGreaterThan(0.005);
+  });
+  it('TONE inclina o som inteiro', () => {
+    const g = (f: number, tone: number) => { const x = m({ tone, comp: 0, reverb: { ...R0, mix: 0 } }); let s = 0; for (let b = 0; b < 200; b++) { const l = Float32Array.from({ length: 128 }, (_, i) => 0.05 * Math.sin((2 * Math.PI * f * (b * 128 + i)) / SR)); x.process(l, l.slice()); if (b > 100) for (const v of l) s += v * v; } return 10 * Math.log10(s); };
+    expect(g(8000, 1) - g(8000, 0)).toBeGreaterThan(4); expect(g(8000, -1) - g(8000, 0)).toBeLessThan(-4); expect(g(80, 1) - g(80, 0)).toBeLessThan(-2.5); expect(g(80, -1)).toBeGreaterThan(g(80, 0));
   });
   it('eco repete no andamento', () => {
     const x = m({ bpm: 120, delay: { time: '1/4', feedback: 0.5, tone: 0.5, mix: 1 }, reverb: { ...R0, mix: 0 } }); const out: number[] = [];

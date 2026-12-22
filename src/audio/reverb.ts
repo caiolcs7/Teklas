@@ -26,6 +26,9 @@ export class Reverb {
   private d: Float32Array[]; private n = new Int32Array(L); private w = 0; private mask: number; private g = new Float64Array(L); private gT = new Float64Array(L); private lp = new Float64Array(L); private hp = new Float64Array(L); private x = new Float64Array(L); private m = new Float64Array(L);
   private a: Float32Array[]; private an: number[]; private pl: Float32Array; private pr: Float32Array; private pm: number; private e: Int32Array[]; private pre = 0; private preO = 0; private preT = 0; private xf = 1; private ph = 0; private kh = 0.5; private khT = 0.5; private kl = 0.02; private klT = 0.02;
   private sh: Float32Array; private sp = 0; private s1 = 0; private s2 = 0; private r: Room;
+  private live = 1; private ice = false;
+  /** congela a cauda: as linhas passam a circular sem perda, sem filtro e sem modulação */
+  freeze(): void { this.ice = true; this.gT.fill(0.25); this.khT = 1; this.klT = 1 - Math.exp((-2 * Math.PI * 1) / this.sr); }
   constructor(private sr: number, readonly type: SpaceType) {
     const k = sr / 48000, size = k > 1.3 ? 16384 : 8192, r = (this.r = ROOMS[type]); this.mask = size - 1; LEN.forEach((v, i) => (this.n[i] = Math.round(v * k * r.scale)));
     this.an = DIFF.flat().map((v) => Math.round(v * k)); this.d = LEN.map(() => new Float32Array(size)); this.a = this.an.map(() => new Float32Array(1024 * (k > 1.3 ? 4 : 1))); this.pl = new Float32Array(size * 4); this.pr = new Float32Array(size * 4); this.pm = size * 4 - 1; this.sh = new Float32Array(size);
@@ -40,11 +43,11 @@ export class Reverb {
   }
   tick(l: number, r: number): void {
     const { mask: M, w, d, n, x, lp, hp, g, a, an, m, pm } = this, c = this.r;
-    if ((w & 31) === 0) { this.ph += (2 * Math.PI * 32) / this.sr; for (let i = 0; i < L; i += 2) m[i] = c.mod * (1 + Math.sin(this.ph * (0.31 + i * 0.057) + i * 1.3)) + 1; for (let i = 0; i < L; i++) g[i] += (this.gT[i] - g[i]) * 0.01; this.kh += (this.khT - this.kh) * 0.01; this.kl += (this.klT - this.kl) * 0.01; if (this.xf >= 1 && this.pre !== this.preT) { this.preO = this.pre; this.pre = this.preT; this.xf = 0; } }
+    if ((w & 31) === 0) { this.ph += (2 * Math.PI * 32) / this.sr; if (this.ice) { this.live *= 0.98; for (let i = 0; i < L; i += 2) m[i] += (Math.round(m[i]) - m[i]) * 0.02; } else for (let i = 0; i < L; i += 2) m[i] = c.mod * (1 + Math.sin(this.ph * (0.31 + i * 0.057) + i * 1.3)) + 1; for (let i = 0; i < L; i++) g[i] += (this.gT[i] - g[i]) * 0.01; this.kh += (this.khT - this.kh) * 0.01; this.kl += (this.klT - this.kl) * 0.01; if (this.xf >= 1 && this.pre !== this.preT) { this.preO = this.pre; this.pre = this.preT; this.xf = 0; } }
     this.pl[w & pm] = l + TINY; this.pr[w & pm] = r + TINY; const p0 = w - this.pre; let sl = this.pl[p0 & pm], sr = this.pr[p0 & pm];
     if (this.xf < 1) { this.xf = Math.min(1, this.xf + 0.0005); const q = w - this.preO; sl = sl * this.xf + this.pl[q & pm] * (1 - this.xf); sr = sr * this.xf + this.pr[q & pm] * (1 - this.xf); }
     let eL = 0, eR = 0; if (c.er) { const q = this.e[0], z = this.e[1]; for (let i = 0; i < 7; i++) { eL += ERG[i] * this.pl[(p0 - q[i]) & pm]; eR += ERG[i] * this.pr[(p0 - z[i]) & pm]; } }
-    if (c.shim) { const W = 4800, p = this.sp, q = (p + W / 2) % W, u = 0.5 - 0.5 * Math.cos((2 * Math.PI * p) / W), v = this.sh[(w - (W - p) - 2) & M] * u + this.sh[(w - (W - q) - 2) & M] * (1 - u); this.sp = (p + 1) % W; this.s1 += (v - this.s1) * 0.5; this.s2 += (this.s1 - this.s2) * 0.03; const o = (this.s1 - this.s2) * c.shim; sl += o; sr += o; }
+    if (c.shim) { const W = 4800, p = this.sp, q = (p + W / 2) % W, u = 0.5 - 0.5 * Math.cos((2 * Math.PI * p) / W), v = this.sh[(w - (W - p) - 2) & M] * u + this.sh[(w - (W - q) - 2) & M] * (1 - u); this.sp = (p + 1) % W; this.s1 += (v - this.s1) * 0.5; this.s2 += (this.s1 - this.s2) * 0.03; const o = (this.s1 - this.s2) * c.shim * this.live; sl += o; sr += o; }
     for (let i = 0; i < 4; i++) { const b = a[i], q = b.length - 1, z = b[(w - an[i]) & q], v = sl - z * 0.68; b[w & q] = v; sl = z + v * 0.68; }
     for (let i = 4; i < 8; i++) { const b = a[i], q = b.length - 1, z = b[(w - an[i]) & q], v = sr - z * 0.68; b[w & q] = v; sr = z + v * 0.68; }
     let oL = 0, oR = 0; const kh = this.kh, kl = this.kl;

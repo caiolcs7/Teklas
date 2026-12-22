@@ -10,6 +10,8 @@ export type SampleRef = {
   tune?: number; // cents
   /** calibração: ganho por canal e atraso do canal direito em frames (alinha os microfones; mono sem cancelamento) */
   gl?: number; gr?: number; lag?: number;
+  /** nivelamento entre teclas: começo real da nota (frames a pular), correção de brilho e de sustentação em dB */
+  on?: number; hs?: number; su?: number;
   /** laço de sustentação em frames (pode ser fracionário fora de 48 kHz) */
   loop?: [number, number];
   rate: number;
@@ -25,7 +27,7 @@ export type SampleRef = {
 
 export type ManifestEntry = {
   id: string; root: number; velLow: number; velHigh: number; tune: number;
-  gl?: number; gr?: number; lag?: number;
+  gl?: number; gr?: number; lag?: number; on?: number; hs?: number; su?: number;
   loop?: [number, number]; mono?: boolean;
   head: string; tail: string | null; headFrames: number; tailStart: number; totalFrames: number;
   /** resto da cauda, depois dos primeiros segundos (null se a cauda é curta) */

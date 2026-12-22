@@ -7,6 +7,8 @@ import { INT_SCALE } from '../samples/convert';
 
 const S = 1 / (32768 * INT_SCALE);
 const SILENCE = 1e-4;
+/** em quantos segundos a correção de sustentação chega ao valor cheio */
+const SUS = 0.8;
 
 /**
  * Voz de sampler: Hermite de 4 pontos, cabeça + cauda em streaming com crossfade,
@@ -21,7 +23,7 @@ export class SamplerVoice {
   inst = '';
   /** canal da camada, dona desta voz */
   strip: { L: Float32Array; R: Float32Array } | null = null;
-  private att = 1; private attStep = 0; private lpK = 1; private zL = 0; private zR = 0; private mixLp = 0;
+  private att = 1; private attStep = 0; private lpK = 1; private zL = 0; private zR = 0; private mixLp = 0; private shelf = 1; private sg = 1; private sk = 1; private sn = 0;
   private env = 1;
   private relCoef = 1;
   private fadeStep = 0;
@@ -42,8 +44,10 @@ export class SamplerVoice {
     if (this.s) this.stop();
     s.users = (s.users ?? 0) + 1;
     this.wait = 0; this.s = s; this.note = note; this.ctxRate = ctxRate; this.bus = bus; this.g = gain;
-    this.att = 1; this.attStep = 0; this.mixLp = 0; this.zL = this.zR = 0;
-    this.pos = 0; this.env = 1; this.relCoef = 1; this.fadeStep = 0; this.tailMiss = false; this.level = gain;
+    this.att = 1; this.attStep = 0; this.zL = this.zR = 0; this.mixLp = 0; this.shelf = 1;
+    if (s.hs) { this.shelf = 10 ** (s.hs / 20); this.setSoft(0); }
+    this.sg = 1; this.sn = s.su ? Math.round(SUS * ctxRate) : 0; this.sk = s.su ? 10 ** (s.su / 20 / this.sn) : 1;
+    this.pos = s.on ?? 0; if (s.on) this.setAttack(s.loop ? 0.012 : 0.0015); this.env = 1; this.relCoef = 1; this.fadeStep = 0; this.tailMiss = false; this.level = gain;
     const lag = Math.round(((s.lag ?? 0) * s.rate) / 48000);
     this.oL = Math.max(0, -lag); this.oR = Math.max(0, lag); this.cL = s.gl ?? 1; this.cR = s.gr ?? 1;
     this.inc = 2 ** ((note - s.root + (s.tune ?? 0) / 100) / 12) * (s.rate / ctxRate);
@@ -53,7 +57,7 @@ export class SamplerVoice {
   /** ataque suave em segundos (pads) */
   setAttack(sec: number): void { if (sec > 0.001) { this.att = 0; this.attStep = 1 / (sec * this.ctxRate); } }
   /** escurece a voz (0..1): dentro de uma camada gravada, o toque mais fraco soa mais macio, sem degrau */
-  setSoft(x: number): void { this.mixLp = x; this.lpK = 1 - Math.exp((-2 * Math.PI * Math.min(9000, 700 + 440 * 2 ** ((this.note - 69) / 12) * 2.5)) / this.ctxRate); }
+  setSoft(x: number): void { this.mixLp = 1 - (1 - x) * this.shelf; this.lpK = 1 - Math.exp((-2 * Math.PI * Math.min(9000, 700 + 440 * 2 ** ((this.note - 69) / 12) * 2.5)) / this.ctxRate); }
 
   /** síntese em tempo real no lugar da gravação */
   private va: Va | null = null; vaOn = false;
@@ -103,7 +107,7 @@ export class SamplerVoice {
     const fadeAt = avail < s.totalFrames ? avail - om - Math.max(1, ov) : Infinity;
     let { pos, env, fadeStep } = this;
     const { inc, relCoef } = this, i0b = this.bendA || this.bendB ? inc * 2 ** (this.bendA / 12) : inc, i1b = this.bendB ? inc * 2 ** (this.bendB / 12) : inc;
-    const { cL, cR, mixLp, lpK, attStep } = this; let { zL, zR, att } = this, pk = 0;
+    const { cL, cR, mixLp, lpK, attStep, sk } = this; let { zL, zR, att, sg, sn } = this, pk = 0;
     for (let i = from; i < to; i++) {
       if (pos >= end || env <= (fadeStep ? 0 : SILENCE)) { this.stop(); return false; }
       // falta áudio adiante (cauda ainda não chegou): some suavemente no que resta
@@ -126,7 +130,8 @@ export class SamplerVoice {
         b2 = at(hr, tr!, r0 + 1, hf, ts, ov); b3 = at(hr, tr!, r0 + 2, hf, ts, ov);
       }
       const t = i / n;
-      const e = S * env * g;
+      if (sn > 0) { sn--; sg *= sk; }
+      const e = S * env * g * sg;
       let yl = herm(a0, a1, a2, a3, f) * e * cL, yr = herm(b0, b1, b2, b3, f) * e * cR;
       if (mixLp) { zL += (yl - zL) * lpK; zR += (yr - zR) * lpK; yl += (zL - yl) * mixLp; yr += (zR - yr) * mixLp; }
       if (att < 1) { const q = att * att * (3 - 2 * att); yl *= q; yr *= q; att += attStep; }
@@ -137,7 +142,7 @@ export class SamplerVoice {
       if (fadeStep) env -= fadeStep; else env *= relCoef;
     }
     this.level += (pk - this.level) * (pk > this.level ? 1 : 0.1);
-    this.zL = Math.abs(zL) < 1e-20 ? 0 : zL; this.zR = Math.abs(zR) < 1e-20 ? 0 : zR; this.att = att;
+    this.zL = Math.abs(zL) < 1e-20 ? 0 : zL; this.zR = Math.abs(zR) < 1e-20 ? 0 : zR; this.att = att; this.sg = sg; this.sn = sn;
     this.pos = pos; this.env = env; this.fadeStep = fadeStep;
     return true;
   }

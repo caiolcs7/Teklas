@@ -58,7 +58,7 @@ export class Va {
         for (let k = 0; k < u; k++) { const x = u > 1 ? (2 * k) / (u - 1) - 1 : 0; dt[k] = hz * 2 ** ((Math.sign(x) * Math.abs(x) ** 1.2 * p.det + this.off[k]) / 1200) * w; dt[MAXU + k] = f2 * 2 ** ((p.fine - Math.sign(x) * Math.abs(x) ** 1.2 * p.det * 0.8 + this.off[MAXU + k]) / 1200) * w; }
         subInc = hz * 0.5 * w;
         const slow = p.lfoCut * Math.sin(TAU * this.lfo * (p.lfoRate / p.vibRate)), oct = p.cut + this.cutOff + c.cutoff * 4 + p.env * this.f * (0.55 + 0.45 * this.vel) + p.velCut * (this.vel - 0.7) * 2 + ((Math.log2(hz / 261.6)) * p.track) + slow + vib * p.scoop * 6e-5, fc = Math.min(sr * 0.42, 1000 * 2 ** oct), tg = Math.tan((Math.PI * Math.max(25, fc)) / sr);
-        if (talk) { const m = Math.min(1, this.f * (0.5 + 0.6 * this.vel) + c.cutoff * 0.5 + vib * 0.003); for (let k = 0; k < 3; k++) bg[k] = Math.tan((Math.PI * VOW[k] * (VOA[k] / VOW[k]) ** Math.max(0, m)) / sr); }
+        if (talk) { const m = Math.min(1, this.f * (0.5 + 0.6 * this.vel) + c.cutoff * 0.5 + vib * 0.003); for (let k = 0; k < 3; k++) bg[k] = Math.tan((Math.PI * Math.max(hz * (k + 1), VOW[k] * (VOA[k] / VOW[k]) ** Math.max(0, m))) / sr); } // no agudo a boca abre junto com a nota, como faz um cantor
         if (g === 0) g = tg; dg = (tg - g) / 16;
       }
       g += dg;

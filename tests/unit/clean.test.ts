@@ -19,7 +19,7 @@ const LOW = [55], CHORD = [65, 130, 260, 325, 390, 520];
 
 describe('som limpo: dinâmica não pode soar como drive', () => {
   it('compressor do canal', () => { for (const n of [LOW, CHORD]) { const c = new Comp(SR); c.cfg({ on: true, amount: 0.6 }, true); expect(dirt((l, r) => c.process(l, r), n, 0.6)).toBeLessThan(-46); } });
-  it('cola do master', () => { for (const n of [LOW, CHORD]) { const m = new Master(SR); m.set({ reverb: { type: 'hall', decay: 0.4, predelay: 0, damp: 0.4, lowcut: 0.4, mix: 0 }, delay: { time: '1/8', feedback: 0, mix: 0, tone: 0.5 }, bpm: 80, comp: 0.6 }, true); expect(dirt((l, r) => m.process(l, r), n, 0.6)).toBeLessThan(-46); } });
+  it('cola do master', () => { for (const n of [LOW, CHORD]) { const m = new Master(SR); m.set({ reverb: { type: 'hall', decay: 0.4, predelay: 0, damp: 0.4, lowcut: 0.4, mix: 0 }, delay: { time: '1/8', feedback: 0, mix: 0, tone: 0.5 }, bpm: 80, tone: 0, comp: 0.6 }, true); expect(dirt((l, r) => m.process(l, r), n, 0.6)).toBeLessThan(-46); } });
   it('limiter em nota grave segurada acima do teto', () => { const m = new Limiter(SR); expect(dirt((l, r) => m.process(l, r), LOW, 1.4)).toBeLessThan(-46); });
   it('drive baixo com toque fraco é quase limpo; drive alto distorce', () => {
     const run = (d: number, a: number) => { const D = new Drive(SR); D.cfg({ on: true, drive: d, tone: 1, mix: 1 }, true); return dirt((l, r) => D.process(l, r), [220], a); };

@@ -38,12 +38,12 @@ function align([L, R]: St): { lag: number; corr: number; bal: number } {
   for (let d = -96; d <= 96; d++) { let s = 0; for (let i = 100; i < n; i++) s += L[i] * R[i + d]; s = s / Math.sqrt(a * b + 1e-12) - Math.abs(d) * 0.002; if (s > bv) { bv = s; best = d; } } return { lag: best, corr: bv, bal: 10 * Math.log10((a + 1e-9) / (b + 1e-9)) };
 }
 
-type Spec = { zones: () => Promise<Zone[]>; credit: string; mono?: boolean; rel?: () => Promise<Zone[]>; partial?: (m: number) => number; loop?: [number, number, number]; ref?: number; tilt?: number; tune?: boolean };
+type Spec = { zones: () => Promise<Zone[]>; credit: string; mono?: boolean; rel?: () => Promise<Zone[]>; partial?: (m: number) => number; loop?: [number, number, number]; ref?: number; tilt?: number; tune?: boolean; /** corta gravações longas demais, em s */ max?: number };
 async function build(id: string, s: Spec): Promise<void> {
   const out = join('public/samples', id); rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
   const zones = await s.zones(); const E: Ent[] = []; if (!zones.length) throw new Error(id);
   await pool(zones, async (z) => {
-    const raw = await read(z.file), [a, b] = bounds(raw), x = slice(raw, a, b), up = normal(x), n = x[0].length; const nm = `${z.root}v${z.lo}${z.rr ? `r${z.rr}` : ''}`;
+    const raw = await read(z.file), [a, b] = bounds(raw), x = slice(raw, a, s.max ? Math.min(b, a + s.max * SR) : b), up = normal(x), n = x[0].length; const nm = `${z.root}v${z.lo}${z.rr ? `r${z.rr}` : ''}`;
     const e = { id: `${id}:${nm}`, root: z.root, velLow: z.lo, velHigh: z.hi, tune: 0, gl: 1, gr: 1, lag: 0, tail: null as string | null, mono: s.mono || undefined, lev: 0, c: 0 } as Ent;
     const o = { mono: s.mono };
     if (s.loop) { // sustentado: laço longo com emenda, tudo na memória
@@ -104,6 +104,17 @@ async function strings(): Promise<Zone[]> {
       const x = await get(near.file), c = cents(x, near.root, 1, SR), y = resample(x, 2 ** ((n - near.root - c / 100) / 12)), lev = 10 ** ((-20 - level(y, SR, SR * 3)) / 20) * g, off = k * 260; for (let i = 0; i < L.length - off; i++) { const w = Math.min(1, Math.max(0, (y[0].length - 4800 - i) / 4800)); L[i + off] += (y[0][i] ?? 0) * lev * (1 - pan) * w; R[i + off] += (y[1][i] ?? 0) * lev * (1 + pan) * w; } }
     const f = join(tmp, `${r}.ogg`); let pk = 0; for (const c of [L, R]) for (const v of c) pk = Math.max(pk, Math.abs(v)); await write(f, [L.map((v) => (v * 0.7) / pk), R.map((v) => (v * 0.7) / pk)], { kbps: 320 }); out.push({ file: f, root: r, lo: 1, hi: 127, name: `${r}` }); }, 3); return out;
 }
+/** Naipe de metais: trompete, trombone e trompa em uníssono e oitava, em duas forças gravadas */
+async function brass(): Promise<Zone[]> {
+  const B = join(src, 'VSCO-2-CE/Brass'), tmp = join(src, '../brass-mix'), out: Zone[] = []; mkdirSync(tmp, { recursive: true }); const V3: [string, number, number][] = [['v1', 1, 74], ['v3', 75, 127]];
+  const sec = [[await folder(join(B, 'Trumpet/sus'), /_([A-G]#?)(\d)_(v[13])_rr1\.wav$/, V3, 2), 52, 90, -0.3, 1], [await folder(join(B, 'Tenor Trombone/sus'), /_([A-G]#?)(\d)_(v[13])_1\.wav$/, V3, 2), 33, 68, 0.35, 0.9], [await folder(join(B, 'F Horn/sus'), /_([A-G]#?)(\d)_(v[13])_1\.wav$/, V3, 2), 36, 79, 0.05, 0.6]] as const;
+  const jobs: [number, (typeof V3)[number]][] = []; for (let r = 36; r <= 90; r += 3) for (const v of V3) jobs.push([r, v]);
+  await pool(jobs, async ([r, [tag, lo, hi]]) => { const n = 6 * SR, L = new Float32Array(n), R = new Float32Array(n); let k = 0;
+    for (const [z, a, b, pan, amp] of sec) for (const [shift, g] of [[0, 1], [-12, 0.6]] as const) { const m = r + shift; if (m < a || m > b || (shift && r < 57)) continue; const near = z.filter((q) => q.lo === lo).sort((p, q) => Math.abs(p.root - m) - Math.abs(q.root - m))[0]; if (!near || Math.abs(near.root - m) > 4) continue;
+      const raw = await read(near.file), [s0, s1] = bounds(raw, -26), x = slice(raw, s0, s1), c = cents(x, near.root, 1, SR), y = resample(x, 2 ** ((m - near.root - c / 100) / 12)), T = Math.min(n, y[0].length), lev = 10 ** ((-20 - level(y, SR / 2, Math.min(T, SR * 3))) / 20) * g * amp, off = k++ * 170;
+      for (let i = 0; i < T - 2400 && i + off < n; i++) { const w = Math.min(1, (T - 2400 - i) / 24000); L[i + off] += y[0][i] * lev * (1 - pan) * w; R[i + off] += y[1][i] * lev * (1 + pan) * w; } }
+    const f = join(tmp, `${tag}-${r}.wav`); let pk = 0; for (const c of [L, R]) for (const v of c) pk = Math.max(pk, Math.abs(v)); await write(f, [L.map((v) => (v * 0.7) / pk), R.map((v) => (v * 0.7) / pk)], { wav: true }); out.push({ file: f, root: r, lo, hi, name: `${tag}-${r}` }); }, 3); return out;
+}
 /** Sino de palco: hand chime (corpo), glockenspiel uma oitava acima (brilho) e sino tubular (batida metálica), todos gravados */
 async function bells(): Promise<Zone[]> {
   const I = join(src, 'VCSL/Idiophones/Struck Idiophones'), tmp = join(src, '../bells-mix'), out: Zone[] = []; mkdirSync(tmp, { recursive: true });
@@ -119,10 +130,18 @@ const KB = 'karoryfer.black-and-blue-basses/Samples/darkblack/reg', KG = 'karory
 const HR = 'Headroom Piano (Yamaha C3), de Bengt Nilsson (CC BY 4.0), mapeado por kinwie.';
 const SPECS: Record<string, Spec> = {
   headroom: { zones: () => headroom(1, 0.55, 'palco'), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: HR },
-  'headroom-sala': { zones: () => headroom(0.35, 1, 'sala'), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: HR },
+  // a tecla 66 deste par de microfones morre quase na hora (na gravação original): as vizinhas cobrem
+  'headroom-sala': { zones: async () => (await headroom(0.35, 1, 'sala')).filter((z) => z.root !== 66), partial: (m) => (m < 45 ? 4 : m < 60 ? 2 : 1), credit: HR },
   // os nomes da Karoryfer estão uma oitava acima do som real
   baixo: { zones: async () => (await folder(join(src, KB), /_([a-g]b?)(\d)_(p|mp|mf|f)_rr1\.wav$/, [['p', 1, 40], ['mp', 41, 72], ['mf', 73, 104], ['f', 105, 127]], 0)).filter((z) => z.root % 2 === 0), mono: true, tilt: 0.3, credit: 'Baixo: Black And Blue Basses, de Karoryfer Samples (CC0).' },
   guitarra: { zones: async () => (await Promise.all([1, 2].map(async (rr) => (await folder(join(src, KG, 'ord'), new RegExp(`_([a-g]b?)(\\d)_(p|mf|f)_rr${rr}\\.wav$`), [['p', 1, 52], ['mf', 53, 98], ['f', 99, 127]], 0)).map((z) => ({ ...z, rr: rr - 1 }))))).flat().filter((z) => z.root % 2 === 0), rel: async () => (await folder(join(src, KG, 'rel'), /_([a-g]b?)(\d)_(rr1)\.wav$/, [['rr1', 1, 127]], 0)).filter((z) => z.root % 2 === 0), mono: true, tilt: 0.4, credit: 'Guitarra: Black And Green Guitars, de Karoryfer Samples (CC0).' },
+  violao: { zones: async () => (await Promise.all([1, 2].map(async (rr) => (await folder(join(src, 'karoryfer.shinyguitar/Samples/acoustic'), new RegExp(`^([a-g]b?)(\\d)_(vl[134])_rr${rr}_1\\.wav$`), [['vl1', 1, 56], ['vl3', 57, 102], ['vl4', 103, 127]], 1)).map((z) => ({ ...z, rr: rr - 1 }))))).flat(), mono: true, tilt: 0.4, max: 6, credit: 'Violão: Shinyguitar, de Karoryfer Samples (CC0).' },
+  'baixo-acustico': { zones: async () => { const z = (await Promise.all([1, 2].map(async (rr) => (await folder(join(src, S, 'Solo Contrabass/Pizz'), new RegExp(`_([A-G]#?)(\\d)_(v[13])_rr${rr}\\.wav$`), [['v1', 1, 80], ['v3', 81, 127]], 2)).map((q) => ({ ...q, rr: rr - 1 }))))).flat(); return z.map((q) => (z.some((o) => o.root === q.root && o.hi === 127) ? q : { ...q, hi: 127 })); }, mono: true, tilt: 0.3, credit: 'Contrabaixo acústico da VSCO 2 Community Edition (CC0).' },
+  pianet: { zones: () => folder(join(src, G, 'Pianet T/Samples'), /^\d+_([A-G]#?)(\d)_(P|FF)\.flac$/, [['P', 1, 78], ['FF', 79, 127]], 1), mono: true, credit: 'Hohner Pianet T de Greg Sullivan (CC BY 3.0).' },
+  vibrafone: { zones: async () => { const I = join(src, V, 'Idiophones/Struck Idiophones/Vibraphone'), re = /_([A-G]#?)(\d)_(v\d)_rr1_Main\.wav$/; return [...(await folder(join(I, 'Soft Mallets'), re, [['v1', 1, 48], ['v2', 49, 84]], 2)), ...(await folder(join(I, 'Hard Mallets'), re, [['v2', 85, 110], ['v3', 111, 127]], 2))]; }, max: 8, credit: 'Vibrafone da Versilian Community Sample Library (CC0).' },
+  marimba: { zones: () => folder(join(src, V, 'Idiophones/Struck Idiophones/Marimba'), /_([A-G]#?)(\d)_(soft|med|loud)_01\.wav$/, [['soft', 1, 58], ['med', 59, 100], ['loud', 101, 127]], 2), credit: 'Marimba da Versilian Community Sample Library (CC0).' },
+  flauta: { zones: () => folder(join(src, 'VSCO-2-CE/Woodwinds/Flute/susvib'), /_([A-G]#?)(\d)_(v1)_1\.wav$/, [['v1', 1, 127]], 2), loop: [1.6, 5.4, 1.2], ref: -20, credit: 'Flauta da VSCO 2 Community Edition (CC0).' },
+  'metais-naipe': { zones: brass, loop: [1.4, 4.4, 1.1], ref: -20, tune: false, credit: 'Naipe de metais montado a partir da VSCO 2 Community Edition (CC0).' },
   sinos: { zones: bells, credit: 'Sinos montados a partir da Versilian Community Sample Library (CC0).' },
   tubulares: { zones: () => folder(join(src, 'VCSL/Idiophones/Struck Idiophones/Tubular Bells 2'), /_([A-G]#?)(\d)_(v\d)/, [['v2', 1, 70], ['v4', 71, 127]], 1), partial: () => 2, credit: 'Sinos tubulares da Versilian Community Sample Library (CC0).' },
   rhodes: { zones: async () => sfz(join(src, 'jlearman.jRhodes3d'), 'jRhodes3d-mono-no-xfade.sfz', 'jRhodes3d-mono'), mono: true, credit: 'Baseado em jRhodes3d, de Jeff Learman (CC BY 4.0), github.com/sfzinstruments/jlearman.jRhodes3d.' },

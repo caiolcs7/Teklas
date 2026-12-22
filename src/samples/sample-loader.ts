@@ -84,7 +84,7 @@ export async function loadSet(
     if (e.loop) for (const h of new Set(head)) sealLoop(h, e.loop[0] * r, e.loop[1] * r);
     onProgress(++n, order.length);
     return {
-      id: e.id, root: e.root, velLow: e.velLow, velHigh: e.velHigh, tune: e.tune, gl: e.gl, gr: e.gr, lag: e.lag, rate: ab.sampleRate,
+      id: e.id, root: e.root, velLow: e.velLow, velHigh: e.velHigh, tune: e.tune, gl: e.gl, gr: e.gr, lag: e.lag, on: e.on && Math.round(e.on * r), hs: e.hs, su: e.su, rate: ab.sampleRate,
       head, headFrames, loop: e.loop && [e.loop[0] * r, e.loop[1] * r], tailStart: e.tail ? Math.round(e.tailStart * r) : headFrames,
       totalFrames: e.tail ? Math.round(e.totalFrames * r) : headFrames, tail: null,
     };

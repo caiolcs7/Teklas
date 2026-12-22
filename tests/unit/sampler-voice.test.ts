@@ -27,6 +27,21 @@ const run = (v: SamplerVoice, blocks: number, bus?: Bus, k = 1) => {
 const maxDiff = (a: number[]) => a.reduce((m, v, i) => (i ? Math.max(m, Math.abs(v - a[i - 1])) : 0), 0);
 const freq = (L: number[], secs: number) => { let z = 0; for (let i = 1; i < secs * SR; i++) if (L[i - 1] < 0 && L[i] >= 0) z++; return z / secs; };
 
+describe('correções por tecla', () => {
+  const go = (x: Partial<SampleRef>, fn: (i: number) => number, blocks = 400) => { const v = new SamplerVoice(), r = { ...mk(fn, 60000), ...x }; v.start(r, 69, 1, unity(), SR); return run(v, blocks).L; };
+  const lev = (a: number[], f: number, i0: number, n = 9600) => { let re = 0, im = 0; for (let i = i0; i < i0 + n; i++) { re += a[i] * Math.cos((2 * Math.PI * f * i) / SR); im += a[i] * Math.sin((2 * Math.PI * f * i) / SR); } return 20 * Math.log10(Math.hypot(re, im) / n + 1e-12); };
+  it('`on` pula o silêncio da gravação: a nota sai na hora e sem estalo', () => {
+    const late = (i: number) => (i < 1000 ? 0 : 0.5 * Math.sin((i - 1000) / 8)), first = (a: number[]) => a.findIndex((v) => Math.abs(v) > 0.05); expect(first(go({}, late))).toBeGreaterThan(900); const a = go({ on: 990 }, late); expect(first(a)).toBeLessThan(40); expect(maxDiff(a)).toBeLessThan(0.1);
+  });
+  it('`hs` corrige só o brilho', () => {
+    const two = (i: number) => 0.3 * Math.sin((2 * Math.PI * 200 * i) / SR) + 0.1 * Math.sin((2 * Math.PI * 9000 * i) / SR), a = go({}, two), up = go({ hs: 3 }, two), dn = go({ hs: -3 }, two);
+    expect(lev(up, 9000, 9600) - lev(a, 9000, 9600)).toBeGreaterThan(1.5); expect(lev(dn, 9000, 9600) - lev(a, 9000, 9600)).toBeLessThan(-1.5); for (const x of [up, dn]) expect(Math.abs(lev(x, 200, 9600) - lev(a, 200, 9600))).toBeLessThan(0.4);
+  });
+  it('`su` devolve a sustentação aos poucos, sem mexer no ataque', () => {
+    const f = (i: number) => 0.2 * Math.sin((2 * Math.PI * 440 * i) / SR), a = go({}, f), b = go({ su: 6 }, f); expect(Math.abs(lev(b, 440, 0, 1200) - lev(a, 440, 0, 1200))).toBeLessThan(0.3); expect(lev(b, 440, 40000, 4800) - lev(a, 440, 40000, 4800)).toBeCloseTo(6, 0);
+  });
+});
+
 describe('pickSample', () => {
   const s = [48, 51, 54, 57, 60].flatMap((root) => [
     { ...staticSample(`${root}p`, root, [], SR), velLow: 1, velHigh: 64 },
