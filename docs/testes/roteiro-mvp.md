@@ -33,6 +33,12 @@ Antes: teclado ligado e cabo USB conectado ao PC ou ao celular. Volume do sistem
 | 26 | Drums: tocar rápido na tela, depois com "Tocar nas teclas" | Resposta imediata; peça mais forte embaixo; as outras teclas seguem no preset | | |
 | 27 | Pad contínuo Foundation em Pregação, com alguém falando | A fala continua clara por cima do pad | | |
 | 28 | Pad Guitar em Com banda, com baixo e bateria reais | O pad preenche sem embolar o grave | | |
+| 29 | Worship Piano sozinho e depois com banda (chave Banda) | Sozinho: cheio sem embolar. Com banda: o baixo e o bumbo ficam livres | | |
+| 30 | Pad ou piano: segurar um acorde, Freeze, soltar e solar por cima | O acorde fica parado e limpo; o solo soa normal; Freeze de novo solta suave | | |
+| 31 | Repertório com 5 presets, trocar pelas setas durante uma música | Ordem certa, nome do próximo no topo, sem corte no som | | |
+| 32 | Gravar 1 minuto tocando com pedal e abrir o arquivo no celular | Som igual ao ouvido, sem falhas | | |
+| 33 | Pump Pad com o BPM da música (Tap tempo) | O volume respira no tempo; o primeiro acorde entra inteiro | | |
+| 34 | Exportar backup no notebook e importar no celular | Presets, repertório e favoritos iguais | | |
 
 Anote valores e problemas em cada célula. Se o item 10 passar de 20 ms no Windows, informe o modelo da
 placa de som ou interface: o próximo passo é testar com uma interface de áudio USB.
