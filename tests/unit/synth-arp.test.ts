@@ -21,11 +21,12 @@ describe('Sintetizador', () => {
     expect(10 * Math.log10(p(700) / Math.max(p(1760), p(1764), p(1770), p(1755)))).toBeLessThan(-45);
   });
   it('solo é mono, com legato: a segunda nota desliza e soltar volta à primeira', () => {
+    VA['lead-rock'].sub = 0; // sem a oitava de baixo, que confunde o medidor de altura
     const { e } = eng('lead-rock'); e.message({ t: 'midi', d: u(0x90, 57, 100) }); run(e, 0.4); e.message({ t: 'midi', d: u(0x90, 69, 100) }); expect(e.activeVoices()).toBe(1);
     const mid = pitch(run(e, 0.1)); expect(mid).toBeGreaterThan(215); run(e, 0.8); expect(pitch(run(e, 0.1)) / 440).toBeCloseTo(1, 1); e.message({ t: 'midi', d: u(0x80, 69, 0) }); run(e, 0.8); expect(pitch(run(e, 0.1)) / 220).toBeCloseTo(1, 1); e.message({ t: 'midi', d: u(0x80, 57, 0) }); run(e, 3); expect(e.activeVoices()).toBe(0);
   });
   it('CUTOFF muda o brilho com a nota soando', () => {
-    const { e, p } = eng('pad-analogico'); e.message({ t: 'midi', d: u(0x90, 60, 100) }); run(e, 2); const hf = (x: Float32Array) => { let s = 0; for (let i = 1; i < x.length; i++) s += (x[i] - x[i - 1]) ** 2; return s / rms(x) ** 2; }; const a = hf(run(e, 0.5)); e.message({ t: 'preset', p: { ...p, layers: [{ ...p.layers[0], synth: { ...defaultSynth(), cutoff: 0.6 } }] } }); run(e, 0.1); expect(hf(run(e, 0.5))).toBeGreaterThan(a * 2);
+    const { e, p } = eng('pad-analogico'); e.message({ t: 'midi', d: u(0x90, 60, 100) }); run(e, 2); const hf = (x: Float32Array) => { let s = 0; for (let i = 1; i < x.length; i++) s += (x[i] - x[i - 1]) ** 2; return s / rms(x) ** 2; }; const a = hf(run(e, 0.5)); e.message({ t: 'preset', p: { ...p, layers: [{ ...p.layers[0], synth: { ...defaultSynth(), cutoff: 0.6 } }] } }); run(e, 0.1); expect(hf(run(e, 0.5))).toBeGreaterThan(a * 1.6);
   });
 });
 

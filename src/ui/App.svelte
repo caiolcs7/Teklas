@@ -81,19 +81,20 @@
     const KEY = 'teklas:factory', OLD = ['palco', 'igreja', 'banda', 'oracao', 'piano-pad', 'piano-cordas', 'rhodes', 'rhodes-balada', 'wurli', 'dx', 'orgao-louvor', 'orgao-gospel', 'orgao-tubos', 'adoracao', 'coral', 'cordas', 'metais', 'solo', 'sinos', 'harpa', 'default'];
     let done = ''; try { done = localStorage.getItem(KEY) ?? ''; } catch { /* sem armazenamento */ }
     const have = await store.list();
-    if (done !== '5') {
+    if (done !== '6') {
       // presets refeitos, por versão instalada: se você mexeu num deles, a sua versão continua, com "(seu)" no nome
       const hash = (s: string) => { let x = 5381; for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x; };
       const REDONE: Record<string, Record<string, number>> = {
-        '3': { 'worship-piano': 2776152293, 'gospel-lead': 3472858214, 'bells': 222612313, 'rock-lead': 497541229, 'whistle-lead': 701049877 },
-        '4': { 'gospel-lead': 2992375285, 'fusion-lead': 666794691, 'talk-lead': 492235008, 'rock-lead': 497541229, 'whistle-lead': 701049877, 'guitar': 2492079029 },
+        '3': { 'worship-piano': 2776152293, 'piano-ambiente': 2074889054, 'suitcase': 1196992537, 'wurli': 1650909171, 'b3-louvor': 1729191291, 'b3-gospel': 3316286646, 'gospel-lead': 3472858214, 'rock-lead': 497541229, 'whistle-lead': 701049877, 'bells': 222612313 },
+        '4': { 'suitcase': 1196992537, 'wurli': 1650909171, 'b3-louvor': 1729191291, 'b3-gospel': 3316286646, 'gospel-lead': 2992375285, 'fusion-lead': 666794691, 'talk-lead': 492235008, 'rock-lead': 497541229, 'whistle-lead': 701049877, 'bass': 811472516, 'bass-piano': 3242134213, 'guitar': 2492079029 },
+        '5': { 'suitcase': 1196992537, 'wurli': 1650909171, 'b3-louvor': 1729191291, 'b3-gospel': 3316286646, 'fusion-lead': 4009650920, 'rock-lead': 332349958, 'bass': 811472516, 'bass-piano': 3242134213, 'guitar': 3061729117, 'guitar-clean': 2397407768, 'guitar-ambient': 1650150829, 'guitar-swell': 469675965 },
       }, redone = REDONE[done] ?? {}, old = !!done && done < '3';
       for (const p of have) if (p.id in redone) { if (hash(JSON.stringify(validatePreset(p))) !== redone[p.id]) await store.save({ ...p, id: crypto.randomUUID(), name: `${p.name} (seu)` }); await store.remove(p.id); }
       // os presets de fábrica antigos saem (os sons foram refeitos); os que você salvou com outro nome ficam
       if (old) for (const p of have) if (OLD.includes(p.id)) await store.remove(p.id);
       const kept = new Set(have.map((p) => p.id));
       for (const f of FACTORY) if ((old && OLD.includes(f.id)) || !kept.has(f.id) || f.id in redone) await store.save(f);
-      try { localStorage.setItem(KEY, '5'); } catch { /* sem armazenamento */ }
+      try { localStorage.setItem(KEY, '6'); } catch { /* sem armazenamento */ }
     }
     presets = await listed();
     if (!presets.length) presets = FACTORY.map((f) => structuredClone(f));

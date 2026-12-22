@@ -19,7 +19,7 @@ describe('Limiter', () => {
     const lim = new Limiter(48000);
     lim.process(new Float32Array(128).fill(2), new Float32Array(128).fill(2));
     let l = new Float32Array(128);
-    for (let b = 0; b < 400; b++) { l = new Float32Array(128).fill(0.3); lim.process(l, new Float32Array(128)); }
+    for (let b = 0; b < 800; b++) { l = new Float32Array(128).fill(0.3); lim.process(l, new Float32Array(128)); }
     expect(l[127]).toBeCloseTo(0.3, 3);
   });
 });

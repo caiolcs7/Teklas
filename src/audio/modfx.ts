@@ -1,4 +1,5 @@
 import type { LayerFx } from '../core/types';
+import { Held } from './level';
 const TAU = 2 * Math.PI;
 
 /** Base dos insertos: ligar, desligar e mudar o MIX deslizam em 20 ms, sem estalo. */
@@ -62,20 +63,35 @@ export class Rotary extends Insert {
     this.x = rd(h, w - c - e * (1 - x), M) * (0.72 + 0.4 * x) * 1.2 + r1 + rd(d, w - c - e * 0.6 * (1 - u), M) * (1 + 0.24 * u); this.y = rd(h, w - c - e * (1 - y), M) * (0.72 + 0.4 * y) * 1.2 + r2 + rd(d, w - c - e * 0.6 * (1 - v), M) * (1 + 0.24 * v); this.w++;
   }
 }
-/** Drive: do calor de válvula à distorção de solo; dobra a taxa interna para não criar aliasing. */
+/** Meia-banda IIR de duas fases: sobe e desce a taxa sem atraso audível. */
+class Half {
+  private z: Float64Array; private o: Float64Array; e = 0; d = 0;
+  constructor(private a: number[], private b: number[]) { const n = (a.length + b.length) * 2; this.z = new Float64Array(n); this.o = new Float64Array(n); }
+  private path(x: number, c: number[], at: number): number { const { z, o } = this; for (let k = 0; k < c.length; k++) { const j = at + k, y = c[k] * (x - o[j]) + z[j]; z[j] = x; o[j] = y; x = y; } return x; }
+  up(x: number): void { this.e = this.path(x, this.a, 0); this.d = this.path(x, this.b, this.a.length); }
+  down(e: number, d: number): number { const n = this.a.length + this.b.length; return 0.5 * (this.path(d, this.a, n) + this.path(e, this.b, n + this.a.length)); }
+}
+const HA = [0.07711507983241622, 0.4820706250610472, 0.7968204713315797, 0.9412514277740471], HB = [0.2659685265210946, 0.6651041532634957, 0.8841015085506159, 0.9820054141886075];
+const QA = [0.12073211751675449, 0.6632020224193995], QB = [0.3903621872345006, 0.890786832653497];
+const BIAS = 0.16, REST = BIAS / Math.sqrt(1 + BIAS * BIAS);
+/** Drive: válvula que fica limpa no toque fraco e satura aos poucos no forte. Trabalha a 4x a taxa: sem aspereza digital. */
 export class Drive extends Insert {
-  private g = 1; private c = 1; private tone = 0.3; private px = 0; private py = 0; private hx = 0; private hy = 0; private t = new Float64Array(4); private dx = 0; private dy = 0;
-  cfg(c: LayerFx['drive'], snap: boolean): void { this.g = 1.5 * 60 ** c.drive; this.c = 0.62 / this.g ** 0.62 + 0.03; this.tone = 1 - Math.exp((-TAU * 1400 * 8 ** c.tone) / this.sr); this.set(c.on, c.mix, snap); }
-  private sh(x: number): number { x = x * this.g + 0.12; return x > 0 ? x / (1 + x) : (x * 1.15) / (1 - x * 1.05); }
+  private g = 1; private c = 1; private tone = 0.3; private hx = 0; private hy = 0; private t = new Float64Array(4); private dx = 0; private dy = 0; private hk: number;
+  private l1 = new Half(HA, HB); private l2 = new Half(QA, QB); private r1 = new Half(HA, HB); private r2 = new Half(QA, QB);
+  constructor(sr: number) { super(sr); this.hk = 1 - Math.exp((-TAU * 90) / sr); }
+  cfg(c: LayerFx['drive'], snap: boolean): void { this.g = 1.2 * 50 ** c.drive; this.c = 1.5 / this.g ** 0.66; this.tone = 1 - Math.exp((-TAU * 1400 * 8 ** c.tone) / this.sr); this.set(c.on, c.mix, snap); }
+  private sh(x: number): number { x = x * this.g + BIAS; return x / Math.sqrt(1 + x * x) - REST; }
+  private over(x: number, a: Half, b: Half): number { a.up(x); const p = a.e, q = a.d; b.up(p); const u = b.down(this.sh(b.e), this.sh(b.d)); b.up(q); return a.down(u, b.down(this.sh(b.e), this.sh(b.d))); }
   protected tick(a: number, b: number): void {
-    this.hx += (a - this.hx) * 0.012; this.hy += (b - this.hy) * 0.012; const u = a - this.hx * 0.6, v = b - this.hy * 0.6; let x = (this.sh((u + this.px) * 0.5) + this.sh(u)) * 0.5 * this.c * 2.6, y = (this.sh((v + this.py) * 0.5) + this.sh(v)) * 0.5 * this.c * 2.6; this.px = u; this.py = v;
+    // o grave entra um pouco mais limpo que o resto: não embola
+    this.hx += (a - this.hx) * this.hk; this.hy += (b - this.hy) * this.hk; let x = this.over(a - this.hx * 0.5, this.l1, this.l2) * this.c, y = this.over(b - this.hy * 0.5, this.r1, this.r2) * this.c;
     this.dx += (x - this.dx) * 0.0015; this.dy += (y - this.dy) * 0.0015; x -= this.dx; y -= this.dy; const { t, tone: k } = this; t[0] += (x - t[0]) * k; t[1] += (t[0] - t[1]) * k; t[2] += (y - t[2]) * k; t[3] += (t[2] - t[3]) * k; this.x = t[1]; this.y = t[3];
   }
 }
 /** Compressor do canal: um botão, do discreto ao colado. */
 export class Comp extends Insert {
-  private e = 0; private k = 0; private m = 1; private at: number; private rt: number;
-  constructor(sr: number) { super(sr); this.at = 1 - Math.exp(-1 / (0.008 * sr)); this.rt = 1 - Math.exp(-1 / (0.16 * sr)); }
-  cfg(c: LayerFx['comp'], snap: boolean): void { this.k = 6 + c.amount * 90; this.m = 1 + c.amount * 1.1; this.set(c.on, 1, snap); }
-  protected tick(a: number, b: number): void { const p = a * a + b * b; this.e += (p - this.e) * (p > this.e ? this.at : this.rt) + 1e-24; const g = this.m / Math.sqrt(1 + this.e * this.k); this.x = a * g; this.y = b * g; }
+  private e = 0; private e2 = 0; private k = 0; private m = 1; private at: number; private rt: number; private held: Held;
+  constructor(sr: number) { super(sr); this.held = new Held(sr, 0.06); this.at = 1 - Math.exp(-1 / (0.015 * sr)); this.rt = 1 - Math.exp(-1 / (0.5 * sr)); }
+  cfg(c: LayerFx['comp'], snap: boolean): void { this.k = 4 + c.amount * 55; this.m = 1 + c.amount * 1.7; this.set(c.on, 1, snap); }
+  protected tick(a: number, b: number): void { const p = this.held.tick(a * a + b * b); this.e += (p - this.e) * (p > this.e ? this.at : this.rt) + 1e-24; this.e2 += (this.e - this.e2) * this.at; const g = this.m / Math.sqrt(1 + this.e2 * this.k); this.x = a * g; this.y = b * g; }
 }

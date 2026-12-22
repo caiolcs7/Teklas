@@ -73,7 +73,7 @@ function finish(id: string, E: Ent[], s: { ref?: number; tilt?: number }): void 
 }
 function save(id: string, E: Ent[], credit: string, release: unknown[] = []): void {
   E.sort((a, b) => a.velLow - b.velLow || a.root - b.root); const set = E.map(({ lev: _l, c: _c, k: _k, bal: _b, ...e }) => e);
-  writeFileSync(join('public/samples', id, 'manifest.json'), JSON.stringify({ version: `${id}-${id === 'guitarra' ? 3 : 2}`, instrument: id, credit, sets: { alta: set, leve: set }, release, pedal: [] }));
+  writeFileSync(join('public/samples', id, 'manifest.json'), JSON.stringify({ version: `${id}-${id === 'guitarra' || id.startsWith('orgao-') && PATCHES[id] ? 3 : 2}`, instrument: id, credit, sets: { alta: set, leve: set }, release, pedal: [] }));
 }
 async function synth(id: string): Promise<void> {
   const p = PATCHES[id], out = join('public/samples', id); rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); const E: Ent[] = []; const roots: number[] = []; for (let r = p.lo; r <= p.hi; r += p.step) roots.push(r);

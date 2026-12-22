@@ -36,16 +36,22 @@ const smooth = (t: number, a: number) => (t >= a ? 1 : 0.5 - 0.5 * Math.cos((Mat
 export type Patch = { name: string; lo: number; hi: number; step: number; secs: number; loop?: [number, number]; xf?: number; coherent?: boolean; make: (f: number, m: number) => St };
 const TAU = 2 * Math.PI;
 export const organF = (m: number): number => 2 * Math.round(440 * 2 ** ((m - 69) / 12) / 2);
-/** órgão eletromecânico: 9 drawbars, clique de tecla, percussão opcional; laço exato de 1 s */
-function organ(bars: string, perc: number) { return (_f: number, m: number): St => {
-  const o = buf(1.6), R = [0.5, 1.5, 1, 2, 3, 4, 5, 6, 8]; // frequência par: todos os drawbars fecham ciclos inteiros em 1 s (a afinação fina vai no manifest)
-  const f = organF(m);
-  R.forEach((r, i) => { let k = r; while (f * k > 6000) k /= 2; const a = +bars[i] ? 0.5 * 10 ** ((-3 * (8 - +bars[i])) / 20) : 0, p = rnd() * TAU, at = Math.floor(rnd() * 200); if (a) for (let n = at; n < o[0].length; n++) { const e = Math.min(1, (n - at) / 70), v = a * e * (Math.sin((TAU * f * k * n) / SR + p) + 0.02 * Math.sin((TAU * f * k * 2 * n) / SR)); o[0][n] += v; o[1][n] += v; } });
-  if (perc) for (let n = 0; n < o[0].length; n++) { const v = 0.6 * Math.exp(-n / SR / 0.16) * Math.sin((TAU * f * perc * n) / SR) * Math.min(1, n / 60) * smooth(0.55 - n / SR, 0.05); if (n / SR < 0.55) { o[0][n] += v; o[1][n] += v; } }
-  return sat(o, 0.5); }; }
+const LO = 2; // laço de 2 s: toda frequência é múltipla de 0,5 Hz e fecha ciclos inteiros
+/**
+ * Órgão de rodas fônicas: 9 drawbars, cada roda com nível e balanço próprios, vazamento das rodas vizinhas,
+ * contatos que fecham em tempos diferentes (o clique), percussão e o vibrato/coro do scanner.
+ */
+function organ(bars: string, perc: number, chorus = 0) { return (_f: number, m: number): St => {
+  const s = 0.55 + LO + 0.05, dry = new Float32Array(len(s)), R = [0.5, 1.5, 1, 2, 3, 4, 5, 6, 8], f = organF(m), q = (x: number) => Math.round(x * 2) / 2;
+  const wheel = (hz: number, a: number, at: number) => { const p = rnd() * TAU, w = 0.012 + rnd() * 0.02, wr = 1 + Math.floor(rnd() * 5), wp = rnd() * TAU, h2 = hz < 200 ? 0.05 : 0.015, h3 = hz < 200 ? 0.03 : 0.004;
+    for (let n = at; n < dry.length; n++) { const t = n / SR, e = Math.min(1, (n - at) / 40), z = TAU * hz * t + p + w * 1.5 * Math.sin((TAU * wr * t) / LO + wp); dry[n] += a * e * (1 + w * Math.sin((TAU * wr * t) / LO + wp)) * (Math.sin(z) + h2 * Math.sin(2 * z) + h3 * Math.sin(3 * z)); } };
+  R.forEach((r, i) => { let k = r; while (f * k > 5900) k /= 2; while (f * k < 32) k *= 2; const hz = q(f * k), a = +bars[i] ? 0.5 * 10 ** ((-3 * (8 - +bars[i])) / 20) * (0.93 + rnd() * 0.14) * (hz > 3000 ? 0.7 : 1) : 0, at = Math.floor(rnd() * 260); if (a) wheel(hz, a, at); if (a) for (const n of [-1, 1]) wheel(q(hz * 2 ** (n / 12)), a * 0.008, at); });
+  if (perc) for (let n = 0; n < 0.54 * SR; n++) dry[n] += 0.6 * Math.exp(-n / SR / 0.16) * Math.sin((TAU * f * perc * n) / SR) * Math.min(1, n / 60) * smooth(0.54 - n / SR, 0.05);
+  const o = buf(s); for (let n = 0; n < dry.length; n++) { const d = 24 + 22 * Math.sin((TAU * 7 * n) / SR), p = n - d, i0 = Math.floor(p), z = p - i0, v = i0 >= 0 ? dry[i0] * (1 - z) + dry[i0 + 1] * z : 0; o[0][n] = o[1][n] = dry[n] * (1 - chorus * 0.45) + v * chorus * 0.55; }
+  return o; }; }
 
 export const PATCHES: Record<string, Patch> = {
-  'orgao-louvor': { name: 'Órgão louvor', lo: 36, hi: 96, step: 3, secs: 1.6, loop: [0.55, 1.55], xf: 0, coherent: true, make: organ('808808008', 0) },
-  'orgao-gospel': { name: 'Órgão gospel', lo: 36, hi: 96, step: 3, secs: 1.6, loop: [0.55, 1.55], xf: 0, coherent: true, make: organ('888600000', 3) },
-  'orgao-cheio': { name: 'Órgão cheio', lo: 36, hi: 96, step: 3, secs: 1.6, loop: [0.55, 1.55], xf: 0, coherent: true, make: organ('888888888', 0) },
+  'orgao-louvor': { name: 'Órgão louvor', lo: 36, hi: 96, step: 3, secs: 2.6, loop: [0.55, 2.55], xf: 0, coherent: true, make: organ('886400002', 0, 0.8) },
+  'orgao-gospel': { name: 'Órgão gospel', lo: 36, hi: 96, step: 3, secs: 2.6, loop: [0.55, 2.55], xf: 0, coherent: true, make: organ('888600000', 3, 0.5) },
+  'orgao-cheio': { name: 'Órgão cheio', lo: 36, hi: 96, step: 3, secs: 2.6, loop: [0.55, 2.55], xf: 0, coherent: true, make: organ('888888888', 0, 0.9) },
 };

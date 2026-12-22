@@ -24,8 +24,8 @@ export class Strip {
     // amplificador: antes do drive, grave enxuto e médio-agudo à frente (é o que faz a corda "falar"); depois, o alto-falante de 12"
     if (INSTRUMENTS[l.instrument]?.cab) {
       const mk = (x: [ConstructorParameters<typeof Biquad>[1], number, number, number][]) => x.map(([k, f, q, g]) => { const b = new Biquad(sr, k, f, q); b.set(g, true); return b; });
-      this.pre = mk([['hp', 130, 0.7, 0], ['pk', 750, 0.7, 3], ['hs', 1700, 0.7, 9]]);
-      this.cab = mk([['hp', 82, 0.9, 0], ['pk', 125, 1.1, 3], ['pk', 420, 0.9, -3], ['pk', 2300, 0.9, 3], ['pk', 3900, 1.4, -1.5], ['lp', 4900, 0.9, 0], ['lp', 7200, 0.6, 0]]);
+      this.pre = mk([['hp', 95, 0.7, 0], ['pk', 700, 0.7, 3], ['hs', 1700, 0.7, 6]]);
+      this.cab = mk([['hp', 82, 0.9, 0], ['pk', 140, 0.9, 4], ['pk', 420, 0.9, -1.5], ['pk', 2300, 0.9, 2.5], ['pk', 3900, 1.2, -4], ['lp', 4900, 0.9, 0], ['lp', 7200, 0.6, 0]]);
     }
     this.res = INSTRUMENTS[l.instrument]?.resonance ? new Resonance(sr) : null; this.set(l.fx, l.synth, true);
   }

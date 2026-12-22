@@ -5,6 +5,7 @@ import { FACTORY } from '../../src/core/factory';
 import { defaultFx, defaultPreset, validatePreset } from '../../src/core/preset';
 import { parseMidi } from '../../src/core/router';
 import { pickSample, staticSample, type SampleRef } from '../../src/samples/manifest';
+import { VA } from '../../src/core/va-patches';
 import type { Preset } from '../../src/core/types';
 
 const SR = 48000, u = (...b: number[]) => new Uint8Array(b);
@@ -50,6 +51,7 @@ describe('bend sem roda', () => {
     const g = mk('cordas'); midi(g, ...bendMsg(1)); run(g, 40); g.message({ t: 'panic' }); run(g, 60); midi(g, 0x90, 72, 100); run(g, 20); expect(Math.abs(cents(run(g, 60), 523.25))).toBeLessThan(3);
   });
   it('lead sintetizado também sobe', () => {
+    VA['lead-gospel'].sub = VA['lead-gospel'].mix2 = 0; // só o oscilador principal: a altura é medida por cruzamentos de zero
     const p = FACTORY.find((x) => x.id === 'gospel-lead')!; expect(p.bend.keys).toBe(true);
     const e = new EngineCore(SR, 16, undefined, true); e.message({ t: 'preset', p }); midi(e, 0x90, 72, 100); run(e, 200); const a = run(e, 200); midi(e, 0x90, 40, 120); run(e, 200); const b = run(e, 200); expect(rms(a)).toBeGreaterThan(0.001); expect(a.length).toBe(b.length); expect(1200 * Math.log2(freq(b) / freq(a))).toBeGreaterThan(120);
   });
