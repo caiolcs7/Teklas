@@ -1,0 +1,21 @@
+Teklas: origem dos sons
+
+Sons sob licença Creative Commons Attribution (CC BY). Todos foram modificados para o Teklas
+(corte, afinação, volume, equalização, camadas e conversão para Opus).
+
+- Headroom Piano, de Bengt Nilsson, mapeado por kinwie. CC BY 4.0
+  Usado em Headroom Grand, Headroom ambiente, Frozen Piano e pads contínuos.
+- Salamander Grand Piano V3, de Alexander Holm, retune de Markus Fiedler, SFZ de kinwie. CC BY 3.0
+  Usado em Concert C5.
+- CP-80, Wurlitzer EP200 e Hohner Pianet T, de Greg Sullivan. CC BY 3.0
+- jRhodes3d, de Jeff Learman. CC BY 4.0
+  Usado em Rhodes.
+
+Licenças:
+https://creativecommons.org/licenses/by/3.0/
+https://creativecommons.org/licenses/by/4.0/
+
+Sons em domínio público (CC0): Versilian Community Sample Library, VSCO 2 Community Edition,
+FreePats Upright Piano KW e bibliotecas da Karoryfer Samples.
+
+Órgãos B3 e sintetizadores: síntese própria do Teklas.

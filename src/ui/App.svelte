@@ -48,7 +48,6 @@
   let offline = $state(0);
   let needsTap = $state(true);
   let learning = $state(false);
-  let credits = $state<string[]>([]);
   let loadError = $state('');
   let tab = $state<'presets' | 'layers' | 'fx' | 'arp' | 'pads' | 'drums'>('presets');
   let config = $state(false);
@@ -341,10 +340,9 @@
     engine.needCb = (id) => l.need(id);
     l.onProgress = (i, p) => { if (part.has(i)) { part.set(i, p); let s = 0; for (const v of part.values()) s += v; progress = s / part.size; } };
     l.pin(now);
-    try { if (now.length) await l.full(now); progress = 1; credits = l.credits(); } catch (e) { loadError = e instanceof Error ? e.message : String(e); return; }
+    try { if (now.length) await l.full(now); progress = 1; } catch (e) { loadError = e instanceof Error ? e.message : String(e); return; }
     if (drums.keys) await loadKit(); else sendDrums();
     for (const p of presets) { if (!l.room) break; await l.full(instOf(p)).catch(() => {}); }
-    credits = l.credits();
     void l.prefetch([...Object.keys(INSTRUMENTS).filter((i) => !(i in VA)), 'drone'], (p) => (offline = p), () => performance.now() - lastNote > 3000);
   }
 
@@ -471,7 +469,6 @@
           <p>Teclas do computador: setas trocam o preset, 1 a = ligam os pads, F congela, G grava, espaço silencia tudo.</p>
           {#if changed}<button type="button" class="del" onclick={restore}>Desfazer as mudanças em {preset.name}</button>{/if}
           {#if presets.length > 1}<button type="button" class="del" onclick={() => { config = false; void removePreset(); }}>Excluir o preset {preset.name}</button>{/if}
-          {#if credits.length}<p>{credits.join(' ')}</p>{/if}
         </div>
       </section>
     {:else if tab === 'presets'}

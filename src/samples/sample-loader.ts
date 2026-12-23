@@ -204,7 +204,7 @@ export type LibraryOut = {
   unload: (inst: string) => void;
   forget: (inst: string, id: string) => void;
 };
-type Entry = { ready: boolean; playable: Promise<void>; full: Promise<void>; bytes: number; used: number; tails?: TailService; ids: string[]; credit: string };
+type Entry = { ready: boolean; playable: Promise<void>; full: Promise<void>; bytes: number; used: number; tails?: TailService; ids: string[] };
 
 /**
  * Todos os timbres do app. Carrega por prioridade (o preset atual primeiro), mantém em memória até um
@@ -226,7 +226,6 @@ export class Library {
     this.padIds.push(id); if (this.padIds.length > 5) this.out.forget('drone', this.padIds.shift()!);
   }
   isReady(ids: string[]): boolean { return ids.every((i) => this.synth(i) || this.map.get(i)?.ready); }
-  credits(): string[] { return [...new Set([...this.map.values()].map((e) => e.credit).filter(Boolean))]; }
   need(id: string): void { const o = this.owner.get(id); if (o) void this.map.get(o)?.tails?.need(id); }
   /** instrumentos do preset atual: nunca são soltos */
   pin(ids: string[]): void { this.pinned = new Set(ids); for (const i of ids) { const e = this.map.get(i); if (e) e.used = ++this.clock; } }
@@ -238,12 +237,12 @@ export class Library {
   private start(id: string): Entry {
     const had = this.map.get(id); if (had) { had.used = ++this.clock; return had; }
     let ok!: () => void, no!: (e: unknown) => void; const playable = new Promise<void>((a, b) => { ok = a; no = b; }); playable.catch(() => {});
-    const e: Entry = { ready: false, playable, full: Promise.resolve(), bytes: 0, used: ++this.clock, ids: [], credit: '' }; this.map.set(id, e);
+    const e: Entry = { ready: false, playable, full: Promise.resolve(), bytes: 0, used: ++this.clock, ids: [] }; this.map.set(id, e);
     e.full = this.load(id, e, ok).catch((x) => { this.map.delete(id); no(x); throw x; }); e.full.catch(() => {}); return e;
   }
   private async load(id: string, e: Entry, playable: () => void): Promise<void> {
     const m = await this.manifest(id), set = m.sets[this.quality] ?? m.sets.alta, decode = (b: ArrayBuffer) => this.ctx.decodeAudioData(b), bytes = (f: string) => this.bytes(id, m, f);
-    e.credit = m.credit; e.ids = set.map((x) => x.id); for (const x of e.ids) this.owner.set(x, id);
+    e.ids = set.map((x) => x.id); for (const x of e.ids) this.owner.set(x, id);
     e.tails = new TailService(new Map(set.map((x) => [x.id, x])), bytes, decode, this.convert, this.out.tail); e.tails.onFail = this.out.tailFailed;
     const total = set.length + m.release.length + m.pedal.length; let done = 0;
     const size = (s: SampleRef[]) => { for (const x of s) e.bytes += x.head[0].byteLength * (x.head[0] === x.head[1] ? 1 : 2); this.trim(); };

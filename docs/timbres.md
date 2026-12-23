@@ -1,6 +1,6 @@
 # Timbres do Teklas: origem e licença
 
-Todos podem ser redistribuídos dentro do app. Os créditos aparecem em Ajustes.
+Todos podem ser redistribuídos dentro do app. Os créditos exigidos pelas licenças CC BY ficam em `public/creditos.txt`, publicado junto com o app, e não aparecem nas telas (pedido do usuário). Não remover esse arquivo.
 
 | Timbre | Origem | Licença |
 |---|---|---|
