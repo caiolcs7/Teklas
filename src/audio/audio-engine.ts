@@ -94,6 +94,9 @@ export class AudioEngine {
   setBand(on: boolean): void { this.node.port.postMessage({ t: 'band', on }); }
   /** pico atual da saída, 0 a 1 */
   level(): number { this.ear.getFloatTimeDomainData(this.wave); let p = 0; for (const x of this.wave) { const a = Math.abs(x); if (a > p) p = a; } return p; }
+  private fft: AnalyserNode | null = null;
+  /** espectro da saída em dB, para o fundo do EQ; devolve quantos Hz vale cada casa */
+  spectrum(out: Float32Array<ArrayBuffer>): number { if (!this.fft) { this.fft = this.ctx.createAnalyser(); this.fft.fftSize = 4096; this.fft.smoothingTimeConstant = 0.7; this.node.connect(this.fft); } this.fft.getFloatFrequencyData(out); return this.ctx.sampleRate / 4096; }
   /** grava a saída num ramo paralelo, sem mexer no caminho do som */
   startRec(): void {
     if (this.rec) return;

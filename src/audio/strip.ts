@@ -1,6 +1,7 @@
 import type { FxKey, Layer, LayerFx, SynthCfg } from '../core/types';
 import { CHAIN } from '../core/preset';
 import { canBend, INSTRUMENTS, type Eq } from '../core/instruments';
+import { EQ0, eqVal } from '../core/eq';
 import { Biquad } from './biquad';
 import { Bus } from './bus';
 import { Chorus, Comp, Drive, Phaser, Pump, Rotary, Tape, Tremolo, Wah } from './modfx';
@@ -31,6 +32,8 @@ export class Strip {
     this.res = INSTRUMENTS[l.instrument]?.resonance ? new Resonance(sr) : null; this.set(l.fx, l.synth, true);
   }
   private wah: Wah | null = null; private tape: Tape | null = null; private pump: Pump | null = null; private low: Biquad | null = null;
+  /** EQ do usuário fora das frequências padrão: filtros próprios, criados só quando usados */
+  private uLow: Biquad | null = null; private uHigh: Biquad | null = null; private top: Biquad | null = null;
   /** tocar com banda: abre espaço para baixo e bumbo e traz o teclado para a frente (baixos ficam inteiros) */
   band = false;
   /** primeiro acorde depois do silêncio: é o tempo 1 do Pump */
@@ -43,7 +46,10 @@ export class Strip {
   set(f: LayerFx, y: SynthCfg, snap = false, bpm = 72): void {
     const o = f.order ?? CHAIN; if (snap || this.asleep) { this.seq = o; this.next = null; } else if (o.some((k, i) => k !== this.seq[i])) this.next = o; else this.next = null;
     this.fx = f; const band = this.band && !INSTRUMENTS[this.inst]?.low; if (band || this.low) (this.low ??= new Biquad(this.sr, 'ls', 130, 0.7)).set(band ? -8 : 0, false); Object.assign(this.synth, y); // mesmo objeto: as vozes soando acompanham os botões
-    this.rev = f.reverb; this.echo = f.delay; const e = this.prof ?? INSTRUMENTS[this.inst]?.eq ?? { body: 0, mud: 0, pres: 0, air: 0 }, { sr } = this, g = [0, e.body + f.eq.low, e.mud - (band ? 2.5 : 0), e.pres + (band ? 1.5 : 0), e.air + f.eq.high]; this.eq.forEach((b, i) => b.set(g[i], snap)); this.mid.set(f.eq.mid, snap);
+    this.rev = f.reverb; this.echo = f.delay; const e = this.prof ?? INSTRUMENTS[this.inst]?.eq ?? { body: 0, mud: 0, pres: 0, air: 0 }, { sr } = this, q = f.eq, ownLow = eqVal(q, 'lowF') !== EQ0.lowF, ownHigh = eqVal(q, 'highF') !== EQ0.highF, g = [0, e.body + (ownLow ? 0 : q.low), e.mud - (band ? 2.5 : 0), e.pres + (band ? 1.5 : 0), e.air + (ownHigh ? 0 : q.high)];
+    this.eq[0].tune(Math.max(27, eqVal(q, 'cut'))); this.eq.forEach((b, i) => b.set(g[i], snap)); this.mid.tune(eqVal(q, 'midF'), eqVal(q, 'q')).set(q.mid, snap);
+    if (ownLow || this.uLow) (this.uLow ??= new Biquad(sr, 'ls', 180, 0.707)).tune(eqVal(q, 'lowF')).set(ownLow ? q.low : 0, snap); if (ownHigh || this.uHigh) (this.uHigh ??= new Biquad(sr, 'hs', 5000, 0.707)).tune(eqVal(q, 'highF')).set(ownHigh ? q.high : 0, snap);
+    if (eqVal(q, 'top') < EQ0.top || this.top) (this.top ??= new Biquad(sr, 'lp', EQ0.top, 0.707)).tune(Math.min(eqVal(q, 'top'), sr * 0.45)).set(0, snap);
     // insertos são criados quando ligados pela primeira vez: desligado não ocupa memória nem CPU
     if (f.drive.on || this.drive) (this.drive ??= new Drive(sr)).cfg(f.drive, snap); if (f.comp.on || this.comp) (this.comp ??= new Comp(sr)).cfg(f.comp, snap); if (f.chorus.on || this.chorus) (this.chorus ??= new Chorus(sr)).cfg(f.chorus, snap);
     if (f.phaser.on || this.phaser) (this.phaser ??= new Phaser(sr)).cfg(f.phaser, snap); if (f.tremolo.on || this.trem) (this.trem ??= new Tremolo(sr)).cfg(f.tremolo, snap); if (f.rotary.on || this.rot) (this.rot ??= new Rotary(sr)).cfg(f.rotary, snap);
@@ -54,7 +60,7 @@ export class Strip {
   /** roda os efeitos; false quando está em silêncio (nada a somar) */
   process(active: boolean, pedal: boolean): boolean {
     if (this.asleep) { if (!active) return false; this.asleep = false; }
-    const { L, R } = this; this.res?.process(L, R, pedal); for (const b of this.eq) b.run(L, R); this.mid.run(L, R); this.low?.run(L, R);
+    const { L, R } = this; this.res?.process(L, R, pedal); for (const b of this.eq) b.run(L, R); this.mid.run(L, R); this.low?.run(L, R); this.uLow?.run(L, R); this.uHigh?.run(L, R); this.top?.run(L, R);
 for (const k of this.seq) {
       if (k === 'drive') { for (const b of this.pre) b.run(L, R); this.drive?.process(L, R); for (const b of this.cab) b.run(L, R); }
       else (k === 'comp' ? this.comp : k === 'wah' ? this.wah : k === 'phaser' ? this.phaser : k === 'chorus' ? this.chorus : k === 'tape' ? this.tape : k === 'tremolo' ? this.trem : k === 'rotary' ? this.rot : this.pump)?.process(L, R);

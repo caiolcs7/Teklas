@@ -26,7 +26,7 @@
 </div>
 
 <style>
-  .map { position: relative; display: grid; gap: 5px; padding-bottom: 34px; } .lane { position: relative; height: 30px; border-radius: var(--rs); background: var(--well); }
+  .map { position: relative; display: grid; gap: 5px; padding-bottom: 34px; } .map:not(:has(.cut)) { padding-bottom: 0; } .lane { position: relative; height: 30px; border-radius: var(--rs); background: var(--well); }
   b { position: absolute; top: 0; bottom: 0; border-radius: var(--rs); background: var(--c); color: var(--ct); font: 600 14.5px/30px var(--f); padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .off { opacity: .4; }
   svg { display: block; width: 100%; height: 46px; } rect { fill: var(--key); stroke: var(--edge); } .bk { fill: var(--wine); stroke: none; }
   .cut { position: absolute; top: 0; bottom: 0; width: 46px; margin-left: -23px; touch-action: none; cursor: ew-resize; } .cut i { position: absolute; left: 20px; width: 3px; margin-left: 1px; top: -3px; bottom: 28px; background: var(--ink); }

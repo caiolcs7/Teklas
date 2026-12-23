@@ -23,9 +23,11 @@ export type SpaceType = 'room' | 'studio' | 'hall' | 'plate' | 'church' | 'cathe
 export type Beat = '1/2' | '1/4' | '1/8.' | '1/4t' | '1/8' | '1/8t' | '1/16';
 /** SLAP: repetição curta de 95 ms, fora do tempo da música */
 export type DelayTime = Beat | 'slap';
+/** EQ da camada: ganhos em dB. As frequências (Hz) e a largura só existem quando saem do padrão (EQ0 em core/eq.ts). */
+export type EqCfg = { low: number; mid: number; high: number; lowF?: number; midF?: number; highF?: number; /** largura do médio */ q?: number; /** corta o que está abaixo */ cut?: number; /** corta o que está acima */ top?: number };
 /** Rack da camada. Valores 0..1, salvo EQ (dB, -12..12). Cada inserto liga e desliga sozinho. */
 export type LayerFx = {
-  eq: { low: number; mid: number; high: number };
+  eq: EqCfg;
   drive: { on: boolean; drive: number; tone: number; mix: number };
   comp: { on: boolean; amount: number };
   chorus: { on: boolean; rate: number; depth: number; mix: number };

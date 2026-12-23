@@ -1,4 +1,5 @@
 import { INSTRUMENTS } from './instruments';
+import { tidyEq } from './eq';
 import { fixPanel } from './panel';
 import type { ArpMode, Beat, DelayTime, FxKey, Layer, LayerFx, Preset, SpaceType, SynthCfg, VelocityCurve, Zone } from './types';
 
@@ -90,7 +91,7 @@ export function validatePreset(x: unknown): Preset {
       pan: clamp(l.pan, -1, 1, 0),
       velMin: Math.min(a, b), velMax: Math.max(a, b),
       zoneId: typeof l.zoneId === 'number' && zones.some((z) => z.id === l.zoneId) ? l.zoneId : null,
-      fx: (() => { const f = fixOrder(fx(l.fx), l.fx); return f.pump.rate in BEATS ? f : { ...f, pump: { ...f.pump, rate: '1/4' as Beat } }; })(), synth: merge(defaultSynth(), l.synth, 0, 1, { cutoff: [-1, 1], reso: [-1, 1], attack: [0, 3] }), arp: l.arp !== false,
+      fx: (() => { const g = fixOrder(fx(l.fx), l.fx), f = { ...g, eq: tidyEq(g.eq, l.fx?.eq) }; return f.pump.rate in BEATS ? f : { ...f, pump: { ...f.pump, rate: '1/4' as Beat } }; })(), synth: merge(defaultSynth(), l.synth, 0, 1, { cutoff: [-1, 1], reso: [-1, 1], attack: [0, 3] }), arp: l.arp !== false,
     };
   });
   const out: Preset = {
