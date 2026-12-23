@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 /** Injeta um MIDIAccess falso: window.__midi.send(...bytes), __midi.unplug(), __midi.plug(). */
-export async function fakeMidi(page: Page, connected = true) {
+/** `full`: tela com todos os recursos (o app abre na tela simples) */
+export async function fakeMidi(page: Page, connected = true, full = true) {
+  if (full) await page.addInitScript(() => { if (!localStorage.getItem('teklas:settings')) localStorage.setItem('teklas:settings', '{"full":true}'); });
   await page.addInitScript((connected) => {
     const listeners: ((e: unknown) => void)[] = [];
     const input = { id: 'psr', name: 'Digital Keyboard', type: 'input', state: 'connected', onmidimessage: null as null | ((e: unknown) => void) };

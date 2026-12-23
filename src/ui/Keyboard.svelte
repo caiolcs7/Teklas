@@ -14,10 +14,10 @@
     fingers.set(e.pointerId, k.note); onnote(k.note, Math.round(48 + 72 * Math.min(1, Math.max(0, y / (k.black ? k.h : h)))));
   }
   function lift(e: PointerEvent) { const n = fingers.get(e.pointerId); if (n !== undefined) { fingers.delete(e.pointerId); onnote(n, 0); } }
-  /** teclas de comando: bend em ocre, bateria em azul */
+  /** teclas de comando: bend em rosa, bateria em cinza vinho */
   function mark(n: number): [string, string] | null {
-    if (drums && n >= 36 && n < 48) return ['#a7ccd6', ''];
-    const b = preset.bend.keys ? bendOf(n, drums) : null; return b === null ? null : ['#e3a83b', b === 'vib' ? '' : { '-2': '−1', '1': '+½', '2': '+1' }[String(b)] ?? ''];
+    if (drums && n >= 36 && n < 48) return ['#d8c9cd', ''];
+    const b = preset.bend.keys ? bendOf(n, drums) : null; return b === null ? null : ['#f6c4c7', b === 'vib' ? '' : { '-2': '−1', '1': '+½', '2': '+1' }[String(b)] ?? ''];
   }
   let canvas: HTMLCanvasElement;
   let rects: KeyRect[] = [];
@@ -45,18 +45,18 @@
     c.clearRect(0, 0, w, h);
     const band = 6, kh = h - band;
     for (const k of rects) {
-      const mk = mark(k.note), col = mk ? '#e3242f' : zoneColor(k.note) ?? LAYER_COLORS[0];
+      const mk = mark(k.note), col = mk ? '#d51a26' : zoneColor(k.note) ?? LAYER_COLORS[0];
       const lit = on.has(k.note), g = glow.get(k.note) ?? 0;
       const y = band + g * 3; // tecla pressionada desce
       if (!k.black) {
-        c.fillStyle = preset.zones.length ? col : '#4b2630'; c.fillRect(k.x, 0, k.w, band - 2);
-        c.fillStyle = mk ? mk[0] : '#f8f1ee'; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); c.globalAlpha = 1; }
-        if (mk?.[1]) { c.fillStyle = '#1a0910'; c.font = `800 ${Math.min(15, k.w * 0.62)}px 'Archivo Variable', sans-serif`; c.textAlign = 'center'; c.fillText(mk[1], k.x + k.w / 2, h - 10); }
-        if (!mk && k.note % 12 === 0 && k.w > 15) { c.fillStyle = g > 0.5 ? '#1a0910' : '#96797a'; c.font = `700 ${Math.min(13, k.w * 0.5)}px 'Archivo Variable', sans-serif`; c.textAlign = 'center'; c.fillText(`C${k.note / 12 - 1}`, k.x + k.w / 2, h - 12); }
-        if (!lit) { c.fillStyle = '#c9b8b4'; c.fillRect(k.x + 0.5, h - 4, k.w - 1.5, 4); }
+        c.fillStyle = preset.zones.length ? col : '#e4dcde'; c.fillRect(k.x, 0, k.w, band - 2);
+        c.fillStyle = mk ? mk[0] : '#ffffff'; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); c.globalAlpha = 1; }
+        if (mk?.[1]) { c.fillStyle = '#7d0b15'; c.font = `700 ${Math.min(17, k.w * 0.6)}px 'Archivo Variable', sans-serif`; c.textAlign = 'center'; c.fillText(mk[1], k.x + k.w / 2, h - 10); }
+        if (!mk && k.note % 12 === 0 && k.w > 15) { c.fillStyle = g > 0.5 ? '#ffffff' : '#7d6c71'; c.font = `600 ${Math.min(13, k.w * 0.5)}px 'Archivo Variable', sans-serif`; c.textAlign = 'center'; c.fillText(`C${k.note / 12 - 1}`, k.x + k.w / 2, h - 12); }
+        if (!lit) { c.fillStyle = mk ? '#e39da1' : '#e4dcde'; c.fillRect(k.x + 0.5, h - 4, k.w - 1.5, 4); }
       } else {
-        c.fillStyle = '#1a0910'; c.fillRect(k.x - 1, band, k.w + 2, k.h - band + 1);
-        c.fillStyle = mk ? (mk[0] === '#e3a83b' ? '#8a5f14' : '#4d7480') : '#2a171d'; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); c.globalAlpha = 1; }
+        c.fillStyle = '#1f0b10'; c.fillRect(k.x - 1, band, k.w + 2, k.h - band + 1);
+        c.fillStyle = mk ? (mk[0] === '#f6c4c7' ? '#c2404a' : '#7f666d') : '#42202a'; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); c.globalAlpha = 1; }
       }
     }
     if (glow.size > on.size) { last = t; schedule(); } else last = 0;
@@ -80,5 +80,5 @@
 <canvas bind:this={canvas} class="kb" data-testid="keyboard" aria-label="Teclado virtual" onpointerdown={(e) => { canvas.setPointerCapture(e.pointerId); touch(e, true); }} onpointermove={touch} onpointerup={lift} onpointercancel={lift}></canvas>
 
 <style>
-  .kb { display: block; width: 100%; height: 100%; touch-action: none; border-radius: var(--r2); }
+  .kb { display: block; width: 100%; height: 100%; touch-action: none; border-radius: var(--rs) var(--rs) var(--rk) var(--rk); background: var(--traco); }
 </style>

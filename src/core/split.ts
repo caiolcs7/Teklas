@@ -1,4 +1,4 @@
-import { defaultFx, defaultLayer, LAYER_COLORS } from './preset';
+import { defaultFx, defaultLayer, ZONE_MARKS } from './preset';
 import type { Preset } from './types';
 
 const LOW = 36, HIGH = 96;
@@ -12,13 +12,13 @@ export function addSplit(p: Preset, note: number): Preset {
   if (q.zones.length >= 4) return q;
   if (!q.zones.length) {
     if (note <= LOW || note > HIGH) return q;
-    q.zones = [{ id: 0, low: LOW, high: HIGH, color: LAYER_COLORS[0] }];
+    q.zones = [{ id: 0, low: LOW, high: HIGH, color: ZONE_MARKS[0] }];
     q.layers.forEach((l) => (l.zoneId = 0));
   }
   const z = q.zones.find((z) => note > z.low && note <= z.high);
   if (!z) return q;
   const id = Math.max(...q.zones.map((x) => x.id)) + 1;
-  const lower = { id, low: z.low, high: note - 1, color: LAYER_COLORS[q.zones.length % 4] };
+  const lower = { id, low: z.low, high: note - 1, color: ZONE_MARKS[q.zones.length % 4] };
   z.low = note;
   q.zones.push(lower);
   q.zones.sort((a, b) => a.low - b.low);
@@ -35,7 +35,7 @@ export function addSplit(p: Preset, note: number): Preset {
 export function bassLeft(p: Preset): Preset {
   const q: Preset = structuredClone(p); if (q.zones.length || q.layers.length > 3) return q;
   const l = defaultLayer(Math.max(...q.layers.map((x) => x.id)) + 1), f = defaultFx();
-  q.zones = [{ id: 0, low: LOW, high: 59, color: LAYER_COLORS[0] }, { id: 1, low: 60, high: HIGH, color: LAYER_COLORS[1] }];
+  q.zones = [{ id: 0, low: LOW, high: 59, color: ZONE_MARKS[0] }, { id: 1, low: 60, high: HIGH, color: ZONE_MARKS[1] }];
   q.layers = [...q.layers.map((x) => ({ ...x, zoneId: 1 })), { ...l, instrument: 'baixo', volume: 0.8, octave: -1, zoneId: 0, fx: { ...f, comp: { ...f.comp, on: true, amount: 0.6 }, reverb: 0 } }];
   return q;
 }
@@ -57,7 +57,7 @@ export function moveCut(p: Preset, i: number, note: number): Preset {
 /** um som em cada mão: o segundo som vai para a esquerda, os outros ficam na direita */
 export function splitHands(p: Preset): Preset {
   const q: Preset = structuredClone(p); if (q.zones.length || q.layers.length < 2) return q;
-  q.zones = [{ id: 0, low: LOW, high: 59, color: LAYER_COLORS[0] }, { id: 1, low: 60, high: HIGH, color: LAYER_COLORS[1] }];
+  q.zones = [{ id: 0, low: LOW, high: 59, color: ZONE_MARKS[0] }, { id: 1, low: 60, high: HIGH, color: ZONE_MARKS[1] }];
   q.layers.forEach((l, i) => (l.zoneId = i === 1 ? 0 : 1)); return q;
 }
 /** zona que ficou sem som some, e a vizinha ocupa o lugar: tirar um som nunca deixa parte do teclado muda */

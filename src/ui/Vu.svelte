@@ -8,7 +8,7 @@
     lvl = x > lvl ? x : Math.max(x, lvl - dt * 0.9); if (lvl >= top) { top = lvl; hold = t; } else if (t - hold > 900) top = Math.max(lvl, top - dt * 0.5);
     const c = el.getContext('2d'); if (!c) return; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
     const s = w / N, on = Math.round(lvl * N), pk = Math.min(N - 1, Math.round(top * N) - 1);
-    for (let i = 0; i < N; i++) { const lit = i < on || (i === pk && top > 0.02); if (!lit) continue; c.fillStyle = i >= N - 3 ? '#e3a83b' : '#fff'; c.fillRect(i * s, 0, s - 3, h); }
+    for (let i = 0; i < N; i++) { const lit = i < on || (i === pk && top > 0.02); if (!lit) continue; c.fillStyle = i >= N - 3 ? '#35151d' : '#d51a26'; c.fillRect(i * s, 0, s - 2, h); }
     quiet = lvl < 0.01 && top < 0.02 ? quiet + dt : 0; if (quiet > 1.5) { cancelAnimationFrame(raf); raf = 0; quiet = 0; }
   }
   $effect(() => { void wake; if (!raf) { last = performance.now() - 40; raf = requestAnimationFrame(frame); } });

@@ -1,8 +1,6 @@
 <script lang="ts" module>
   import type { Instrument } from '../core/instruments';
   type G = Instrument['group'];
-  /** cor de cada família de som, usada nos presets e na lista de sons */
-  export const FAMILY: Record<G, string> = { Pianos: '#ffe9e2', 'E. Pianos': '#e3a83b', 'Órgãos': '#dc8f5a', Strings: '#f3b6ae', Pads: '#6fb1d6', Leads: '#f26a66', Synths: '#cfd36a', 'Baixo e guitarra': '#8fc9ae', Sopros: '#b9a3d8', 'Sinos e mallets': '#a7ccd6', Bateria: '#dcc3a1' };
 </script>
 <script lang="ts">
   /** Desenho de cada família, em barras e traços. Com `play`, as peças se movem três vezes e param; com `live`, enquanto houver tecla presa. */

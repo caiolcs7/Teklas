@@ -65,7 +65,7 @@ test('cabo removido silencia e status muda; reconecta sozinho', async ({ page })
 test('definir divisão pela tecla cria duas zonas', async ({ page }) => {
   await fakeMidi(page);
   await ready(page);
-  await page.locator('.tabs').getByRole('button', { name: 'Layers', exact: true }).click();
+  await page.locator('.tabs').getByRole('button', { name: 'Misturar', exact: true }).click();
   await page.getByTestId('split-learn').click();
   await send(page, 0x90, 59, 100); await send(page, 0x80, 59, 0);
   await expect(page.getByTestId('layer')).toHaveCount(2);

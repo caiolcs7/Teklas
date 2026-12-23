@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { EngineCore } from '../../src/audio/engine-core';
-import { bendMsg, bendOf } from '../../src/core/bend';
+import { bendMsg, bendOf, pullAt, vibMsg } from '../../src/core/bend';
 import { FACTORY } from '../../src/core/factory';
 import { defaultFx, defaultPreset, validatePreset } from '../../src/core/preset';
 import { parseMidi } from '../../src/core/router';
@@ -27,6 +27,12 @@ describe('bend sem roda', () => {
   });
   it('mensagem de bend ida e volta', () => {
     for (const x of [-1, -0.5, 0, 0.5, 1]) expect((parseMidi(bendMsg(x)) as { value: number }).value).toBeCloseTo(x, 3);
+  });
+  it('botões da tela: o miolo é afinado, o meio desliza sem salto e o do centro treme', () => {
+    expect([0.1, 0.3, 0.5, 0.7, 0.9].map((f) => pullAt(f).x)).toEqual([-1, -0.5, 0, 0.5, 1]); expect(pullAt(0.74).x).toBe(0.5);
+    expect([0.1, 0.5, 0.9].map((f) => pullAt(f).vib)).toEqual([false, true, false]); expect([pullAt(-1).x, pullAt(2).x]).toEqual([-1, 1]);
+    for (let f = 0; f < 1; f += 0.005) { const d = pullAt(f + 0.005).x - pullAt(f).x; expect(d).toBeGreaterThanOrEqual(0); expect(d).toBeLessThan(0.04); }
+    expect([...vibMsg(1)]).toEqual([0xb0, 1, 127]); expect(vibMsg(-1)[2]).toBe(0);
   });
   it('E1 sobe um tom, soltar devolve ao tom, e a tecla não soa', () => {
     const e = mk('cordas', { keys: true }); midi(e, 0x90, 40, 100); expect(rms(run(e, 40))).toBe(0); midi(e, 0x80, 40, 0); run(e, 60);

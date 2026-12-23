@@ -1,36 +1,56 @@
 @import '@fontsource-variable/archivo/wdth.css';
 
-/* Teklas: vinho escuro com vermelho como cor de ação. Vermelho = ligado, em todas as telas.
-   Cartões translúcidos sobre um fundo fixo; sem desfoque (custa caro em celular antigo). */
+/* Teklas: superfícies claras, um só vermelho e tinta vinho. Vermelho quer dizer que está soando ou ligado; vinho escuro, que está escolhido.
+   O movimento fica no que mostra som: cordas, faders, medidor, anel dos pads. */
 :root {
-  --bg: #1c0b13;     /* fundo, onde precisa ser opaco */
-  --solid: #2c121b;  /* menus e placas opacas */
-  --pan: #ffffff0f;  /* cartão */
-  --key: #ffffff17;  /* controle dentro do cartão */
-  --line: #ffffff21;
-  --ink: #fff3f1;
-  --mut: #d0afb1;
-  --red: #da1e29;    /* cor principal */
-  --red-2: #b0141e;  /* controles sobre o vermelho */
-  --dark: #1a0910;   /* texto sobre cor clara */
-  --ochre: #f2b04a;
-  --r1: 10px; --r2: 14px; --r3: 20px;
-  --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 1.35, .5, 1);
-  --f: 'Archivo Variable', 'Bahnschrift', 'Roboto', sans-serif;
-  color-scheme: dark;
+  --bg: #f1eeef;     /* fundo */
+  --pan: #f9f7f7;    /* painel: agrupa controles */
+  --key: #ffffff;    /* botão e cartão */
+  --press: #f0eaeb;  /* botão sob o dedo */
+  --edge: #ddd4d7;   /* contorno */
+  --line: #e7dfe1;
+  --well: #e4dcde;   /* trilho e caixa vazia */
+  --traco: #cdbfc3;  /* desenho de fundo */
+  --tile: #f3edee;   /* fundo de desenho */
+  --ink: #1f1216;
+  --mut: #66565b;
+  --wine: #35151d;   /* escolhido */
+  --red: #d51a26; --red-2: #a90f1a; --rose: #f9dfe0;
+  --ok: #17804f; --warn: #b06a00;
+  --paper: #ffffff;  /* texto e desenho sobre vermelho e vinho */
+  --shade: #2a11171a; --shade-2: #2a111759; --glint: #ffffff38;
+  --rs: 7px; --rk: 10px; --rk-l: 14px; --rp: 18px;
+  --ease: cubic-bezier(.23, 1, .32, 1); --spring: cubic-bezier(.3, 1.3, .5, 1);
+  --f: 'Archivo Variable', 'Segoe UI', 'Roboto', sans-serif;
+  --fd: var(--f);
+  color-scheme: light;
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overscroll-behavior: none; }
-body { font: 500 16px/1.35 var(--f); font-stretch: 92%; user-select: none; -webkit-user-select: none; }
-button, input, select { font: inherit; font-stretch: inherit; color: inherit; }
+html, body { margin: 0; height: 100%; overflow-x: clip; background: var(--bg); color: var(--ink); overscroll-behavior: none; }
+body { font: 500 16px/1.35 var(--f); user-select: none; -webkit-user-select: none; }
+button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; border: 0; background: none; padding: 0; }
 button:disabled { cursor: default; }
 h2, h3, p { margin: 0; }
-:focus-visible { outline: 3px solid var(--ochre); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.tecla { background: var(--face, var(--key)); color: var(--fg, var(--ink)); border-radius: var(--rk); box-shadow: inset 0 0 0 1px var(--rim, var(--edge)), 0 1px 2px var(--shade); font-weight: 600; transition: transform .14s var(--ease), background-color .16s, color .16s; }
+.tecla:active:not(:disabled) { transform: scale(.97); --face: var(--press); }
+.tecla[aria-pressed='true'], .tecla.on, .tecla.cheia { --face: var(--on, var(--red)); --fg: var(--onfg, var(--paper)); --rim: transparent; }
+.tecla:is([aria-pressed='true'], .on, .cheia):active:not(:disabled) { --face: var(--ond, var(--red-2)); }
+.tecla:disabled { color: var(--mut); cursor: not-allowed; opacity: .5; box-shadow: inset 0 0 0 1px var(--edge); }
+@media (hover: hover) and (pointer: fine) { .tecla:hover:not(:disabled, [aria-pressed='true'], .on, .cheia, :active) { --face: var(--hov, var(--pan)); } }
+
+/* chave liga e desliga, igual em toda a tela */
+.chave { flex: none; width: 60px; height: 44px; display: grid; place-items: center end; }
+.chave i, .tg input { display: block; appearance: none; flex: none; width: 48px; height: 28px; margin: 0; border-radius: 14px; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); position: relative; cursor: pointer; transition: background-color .18s; }
+.chave i::after, .tg input::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--key); box-shadow: 0 1px 3px var(--shade-2); transition: transform .2s var(--ease); }
+.chave[aria-pressed='true'] i, .tg input:checked { background: var(--red); box-shadow: none; } .chave[aria-pressed='true'] i::after, .tg input:checked::after { transform: translateX(20px); }
+
 /* arrasto: o que está na mão, de onde saiu e onde pode soltar */
-.ghost { position: fixed !important; z-index: 99; left: 0; top: 0; margin: 0 !important; pointer-events: none; animation: none !important; transition: none !important; box-shadow: 0 10px 24px #0009; }
+.ghost { position: fixed !important; z-index: 99; left: 0; top: 0; margin: 0 !important; pointer-events: none; animation: none !important; transition: none !important; box-shadow: inset 0 0 0 1px var(--edge), 0 12px 28px -8px var(--shade-2) !important; }
 [data-lift] { opacity: .35; }
-[data-over] { outline: 3px solid var(--ink) !important; outline-offset: 2px; }
+[data-over] { outline: 2px solid var(--ink) !important; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }

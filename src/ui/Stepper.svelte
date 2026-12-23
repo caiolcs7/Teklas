@@ -5,16 +5,15 @@
 
 <div class="st" role="group" aria-label={label}>
   <span class="lb">{label}</span>
-  <div><button type="button" data-nodrag aria-label="{label} menos" disabled={value <= min} onclick={() => onchange(value - 1)}>−</button>
+  <div><button type="button" class="tecla" data-nodrag aria-label="{label} menos" disabled={value <= min} onclick={() => onchange(value - 1)}>−</button>
   {#key value}<output>{fmt(value)}</output>{/key}
-  <button type="button" data-nodrag aria-label="{label} mais" disabled={value >= max} onclick={() => onchange(value + 1)}>+</button></div>
+  <button type="button" class="tecla" data-nodrag aria-label="{label} mais" disabled={value >= max} onclick={() => onchange(value + 1)}>+</button></div>
 </div>
 
 <style>
   .st { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .lb { color: var(--mut); font-size: 15px; }
-  .st div { display: grid; grid-template-columns: 42px minmax(3ch, 1fr) 42px; align-items: center; height: var(--sh, 44px); border-radius: 13px; background: #00000040; }
-  output { min-width: 42px; padding: 0 4px; text-align: center; font: 700 18px/1 var(--f); font-variant-numeric: tabular-nums; }
-  button { height: 100%; border-radius: 13px; font: 600 22px/1 var(--f); transition: transform .14s var(--ease), background .14s; }
-  button:active:not(:disabled) { background: #ffffff2b; transform: scale(.92); } button:disabled { opacity: .35; }
+  .lb { font-size: 15.5px; font-weight: 600; }
+  .st div { display: grid; grid-template-columns: 44px minmax(3ch, 1fr) 44px; align-items: center; height: var(--sh, 44px); }
+  output { min-width: 46px; padding: 0 4px; text-align: center; font: 700 18px/1 var(--fd); font-variant-numeric: tabular-nums; }
+  button { height: 100%; font: 500 22px/1 var(--f); }
 </style>

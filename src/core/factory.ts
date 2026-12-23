@@ -1,4 +1,4 @@
-import { defaultFx, defaultLayer, defaultPreset, defaultSynth, LAYER_COLORS } from './preset';
+import { defaultFx, defaultLayer, defaultPreset, defaultSynth, ZONE_MARKS } from './preset';
 import type { ArpCfg, DelayCfg, Layer, LayerFx, Preset, ReverbCfg, SpaceType, SynthCfg } from './types';
 
 type Part<T> = { [K in keyof T]?: T[K] extends object ? Partial<T[K]> : T[K] };
@@ -10,7 +10,7 @@ const lay = (id: number, instrument: string, volume: number, fx: Part<LayerFx> =
 const rv = (type: SpaceType, decay: number, mix: number, predelay = 0.1, damp = 0.4): ReverbCfg => ({ type, decay, mix, predelay, damp, lowcut: 0.4 });
 const dl = (time: DelayCfg['time'], feedback: number, mix: number, tone = 0.5): DelayCfg => ({ time, feedback, mix, tone });
 /** divide o teclado: camada 1 embaixo, camada 2 em cima */
-const split = (at: number, low: Layer, high: Layer): { layers: Layer[]; zones: Preset['zones'] } => ({ layers: [{ ...low, zoneId: 0 }, { ...high, zoneId: 1 }], zones: [{ id: 0, low: 36, high: at - 1, color: LAYER_COLORS[0] }, { id: 1, low: at, high: 96, color: LAYER_COLORS[1] }] });
+const split = (at: number, low: Layer, high: Layer): { layers: Layer[]; zones: Preset['zones'] } => ({ layers: [{ ...low, zoneId: 0 }, { ...high, zoneId: 1 }], zones: [{ id: 0, low: 36, high: at - 1, color: ZONE_MARKS[0] }, { id: 1, low: at, high: 96, color: ZONE_MARKS[1] }] });
 const make = (id: string, name: string, layers: Layer[], reverb: ReverbCfg, more: Partial<Preset> = {}): Preset => ({ ...defaultPreset(), id, name, layers, reverb, ...more });
 const arp = (o: Partial<ArpCfg>): ArpCfg => ({ ...defaultPreset().arp, on: true, ...o });
 
@@ -64,13 +64,13 @@ export const FACTORY: Preset[] = [
   make('vibes', 'Vibraphone', [lay(0, 'vibrafone', 0.8, { tremolo: { rate: 0.7, depth: 0.35, spread: 0.6 }, reverb: 0.45 })], rv('hall', 0.5, 0.6)),
   make('marimba', 'Marimba + Pad', [lay(0, 'marimba', 0.8, { reverb: 0.5, delay: 0.3 }), lay(1, 'pad-analogico', 0.4, { reverb: 0.6 }, { attack: 0.7 })], rv('hall', 0.6, 0.65), { delay: dl('1/8.', 0.4, 0.6), bpm: 84 }),
   make('bass', 'Electric Bass', [lay(0, 'baixo', 0.85, { comp: { amount: 0.6 }, reverb: 0 }, {}, { octave: -1 })], rv('room', 0.2, 0.3)),
-  make('upright-bass', 'Upright Bass', [lay(0, 'baixo-acustico', 0.8, { comp: { amount: 0.5 }, reverb: 0.08 }, {}, { octave: -1 })], rv('room', 0.4, 0.4)),
+  make('upright-bass', 'Upright Bass', [lay(0, 'baixo-acustico', 1, { comp: { amount: 0.85 }, reverb: 0.08 }, {}, { octave: -1 })], rv('room', 0.4, 0.4)),
   make('synth-bass', 'Synth Bass', [lay(0, 'baixo-synth', 0.8, { comp: { amount: 0.4 }, reverb: 0 }, { cutoff: 0.25 }, { octave: -1 })], rv('room', 0.2, 0.3)),
   make('bass-piano', 'Bass + Piano', [], rv('hall', 0.4, 0.6), split(60, lay(0, 'baixo', 0.8, { comp: { amount: 0.6 }, reverb: 0 }, {}, { octave: -1 }), lay(1, 'headroom', 0.8, { reverb: 0.5, eq: { low: 1.5, high: 1 } }))),
   make('guitar', 'Drive Guitar', [lay(0, 'guitarra', 0.76, { comp: { amount: 0.4 }, drive: { drive: 0.42, tone: 0.85, mix: 1 }, reverb: 0.8, delay: 0.6 })], rv('hall', 0.56, 0.9, 0.12), { delay: dl('slap', 0.35, 0.75), bend: BK }),
   make('guitar-clean', 'Clean Guitar', [lay(0, 'guitarra', 1, { comp: { amount: 0.8 }, drive: { drive: 0.12, tone: 0.9, mix: 0.7 }, chorus: { rate: 0.25, depth: 0.35, mix: 0.35 }, reverb: 0.8, delay: 0.5 })], rv('plate', 0.66, 0.85, 0.12), { delay: dl('slap', 0.3, 0.7), bend: BK }),
   make('guitar-ambient', 'Ambient Guitar', [lay(0, 'guitarra', 0.95, { comp: { amount: 0.5 }, drive: { drive: 0.26, tone: 0.85, mix: 0.9 }, reverb: 0.75, delay: 0.75 })], rv('shimmer', 0.5, 0.75, 0.15), { delay: dl('1/8.', 0.48, 0.75), bend: BK }),
   make('guitar-swell', 'Guitar Swell', [lay(0, 'guitarra', 0.62, { comp: { amount: 0.7 }, drive: { drive: 0.3, tone: 0.75, mix: 0.9 }, reverb: 1, delay: 0.7 }, { attack: 0.8 })], rv('cathedral', 0.45, 0.85, 0.1), { delay: dl('1/4', 0.5, 0.7), bend: BK }),
-  make('acoustic-guitar', 'Acoustic Guitar', [lay(0, 'violao', 0.8, { comp: { amount: 0.5 }, reverb: 0.4 })], rv('studio', 0.6, 0.6)),
+  make('acoustic-guitar', 'Acoustic Guitar', [lay(0, 'violao', 1, { comp: { amount: 0.85 }, reverb: 0.4 })], rv('studio', 0.6, 0.6)),
   make('drum-kit', 'Worship Kit', [lay(0, 'bateria-louvor', 0.8, { reverb: 0.12 })], rv('hall', 0.35, 0.5)),
 ];

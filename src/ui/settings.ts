@@ -2,9 +2,9 @@ import type { Eq } from '../core/instruments';
 import type { Quality } from '../samples/manifest';
 import { emptySet, type Setlist } from '../core/setlist';
 
-export type Settings = { quality: 'auto' | Quality; lowLatency: boolean; precise: boolean; mono: boolean; /** mixagem para tocar com banda */ band: boolean };
+export type Settings = { quality: 'auto' | Quality; lowLatency: boolean; precise: boolean; mono: boolean; /** mixagem para tocar com banda */ band: boolean; /** mostra tudo; desligado, só o que se usa sempre */ full: boolean };
 const KEY = 'teklas:settings';
-const DEF: Settings = { quality: 'auto', lowLatency: true, precise: false, mono: false, band: false };
+const DEF: Settings = { quality: 'auto', lowLatency: true, precise: false, mono: false, band: false, full: false };
 
 export function loadSettings(): Settings {
   try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...DEF }; }

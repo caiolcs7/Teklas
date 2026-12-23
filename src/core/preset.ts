@@ -2,7 +2,9 @@ import { INSTRUMENTS } from './instruments';
 import { fixPanel } from './panel';
 import type { ArpMode, Beat, DelayTime, FxKey, Layer, LayerFx, Preset, SpaceType, SynthCfg, VelocityCurve, Zone } from './types';
 
-export const LAYER_COLORS = ['#e3242f', '#e3a83b', '#a7ccd6', '#f3b6ae'];
+/** cor gravada nas zonas pelas primeiras versões: fica no arquivo do preset para ele continuar igual ao de fábrica; a tela usa LAYER_COLORS */
+export const ZONE_MARKS = ['#e3242f', '#e3a83b', '#a7ccd6', '#f3b6ae'];
+export const LAYER_COLORS = ['#d51a26', '#35151d', '#ea9a9d', '#a3969a'];
 
 export function defaultLayer(id: number): Layer {
   return {
@@ -74,7 +76,7 @@ export function validatePreset(x: unknown): Preset {
   const zones: Zone[] = (Array.isArray(o.zones) ? o.zones : []).slice(0, 4).map((z, i) => {
     const a = Math.round(clamp(z.low, 0, 127, 0)), b = Math.round(clamp(z.high, 0, 127, 127));
     return { id: typeof z.id === 'number' ? z.id : i, low: Math.min(a, b), high: Math.max(a, b),
-      color: typeof z.color === 'string' ? z.color : LAYER_COLORS[i % 4] };
+      color: typeof z.color === 'string' ? z.color : ZONE_MARKS[i % 4] };
   });
   const layers: Layer[] = o.layers.map((l, i) => {
     const a = Math.round(clamp(l.velMin, 1, 127, 1)), b = Math.round(clamp(l.velMax, 1, 127, 127));
