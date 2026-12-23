@@ -3,6 +3,7 @@ import { chordName } from '../../src/core/chord';
 import { addTo, emptySet, move, prune, removeAt, step } from '../../src/core/setlist';
 import { makeBackup, readBackup } from '../../src/core/backup';
 import { FACTORY } from '../../src/core/factory';
+import { validatePreset } from '../../src/core/preset';
 
 describe('nome do acorde', () => {
   it.each([
@@ -26,7 +27,7 @@ describe('backup', () => {
   const store: Record<string, string> = { 'teklas:set': '{"ids":["a"],"pos":0}', outro: 'x' };
   it('ida e volta sem perder nada', () => {
     const b = readBackup(JSON.stringify(makeBackup(FACTORY, (k) => store[k] ?? null)));
-    expect(b.presets).toEqual(FACTORY); expect(b.local).toEqual({ 'teklas:set': store['teklas:set'] });
+    expect(b.presets).toEqual(FACTORY.map((p) => validatePreset(p))); expect(b.local).toEqual({ 'teklas:set': store['teklas:set'] });
   });
   it('recusa arquivo de outro programa e ignora trecho danificado', () => {
     expect(() => readBackup('{"a":1}')).toThrow(/backup do Teklas/); expect(() => readBackup('nada')).toThrow(/backup do Teklas/);

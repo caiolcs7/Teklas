@@ -7,13 +7,15 @@
   import Knob from './Knob.svelte';
   import Pedal from './Pedal.svelte';
   import Pads from './Pads.svelte';
-  import Drums from './Drums.svelte';
+  import Drums, { HUE } from './Drums.svelte';
   import Bend from './Bend.svelte';
   import { bendMsg, bendOf } from '../core/bend';
   import Glyph, { FAMILY } from './Glyph.svelte';
   import Strings from './Strings.svelte';
   import Seg from './Seg.svelte';
   import Slab from './Slab.svelte';
+  import Pick from './Pick.svelte';
+  import Panel from './Panel.svelte';
   import Vu from './Vu.svelte';
   import { AudioEngine } from '../audio/audio-engine';
   import { MidiService, browserMidiAccess, type MidiStatus } from '../midi/midi-service';
@@ -23,7 +25,8 @@
   import { VA } from '../core/va-patches';
   import { Reverb } from '../audio/reverb';
   import { defaultFx, defaultLayer, defaultPreset, defaultSynth, BEATS, delaySecs, LAYER_COLORS, validatePreset } from '../core/preset';
-  import { addSplit, clearSplits } from '../core/split';
+  import { addSplit, bassLeft, clearSplits } from '../core/split';
+  import { fixPanel, PARAM, plain, sendOn, setSend, type Param } from '../core/panel';
   import { parseMidi, route } from '../core/router';
   import { FACTORY } from '../core/factory';
   import { chordName } from '../core/chord';
@@ -95,7 +98,7 @@
         '5': { 'worship-piano': 1058956083, 'suitcase': 3930386055, 'wurli': 3118726029, 'b3-louvor': 2690412581, 'b3-gospel': 1438150856, 'harp': 3105685911, 'fusion-lead': 1235422614, 'rock-lead': 3147942616, 'bass': 2945545914, 'bass-piano': 2658799091, 'guitar': 2819723779, 'guitar-clean': 153355814, 'guitar-ambient': 3108359219, 'guitar-swell': 126121795 },
         '6': { 'worship-piano': 1058956083, 'wurli': 2695139805, 'harp': 3105685911 },
       }, redone = REDONE[done] ?? {}, old = !!done && done < '3';
-      for (const p of have) if (p.id in redone) { if (hash(JSON.stringify(validatePreset(p))) !== redone[p.id]) await store.save({ ...p, id: crypto.randomUUID(), name: `${p.name} (seu)` }); await store.remove(p.id); }
+      for (const p of have) if (p.id in redone) { if (hash(JSON.stringify(plain(validatePreset(p)))) !== redone[p.id]) await store.save({ ...p, id: crypto.randomUUID(), name: `${p.name} (seu)` }); await store.remove(p.id); }
       // os presets de fábrica antigos saem (os sons foram refeitos); os que você salvou com outro nome ficam
       if (old) for (const p of have) if (OLD.includes(p.id)) await store.remove(p.id);
       const kept = new Set(have.map((p) => p.id));
@@ -133,6 +136,8 @@
     try { await lib.ensure(ids); if (waiting === tag) { waiting = null; go(); } } catch (e) { if (waiting === tag) waiting = null; loadError = e instanceof Error ? e.message : String(e); }
   }
   const addLayer = () => { commit({ ...preset, layers: [...preset.layers, defaultLayer(Math.max(...preset.layers.map((l) => l.id)) + 1)] }); picking = preset.layers.length - 1; };
+  /** divide no dó central: contrabaixo à esquerda, o som atual à direita */
+  function addBass() { const id = preset.id; void when(['baixo'], 'baixo', () => { if (preset.id === id) commit(bassLeft(snap())); }); }
 
   /** soma um som ao que já está tocando */
   function addSound(instrument: string) {
@@ -200,13 +205,16 @@
   }
   function save(b: Blob, name: string) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name.replace(/[\\/:*?"<>|]/g, ' '); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30_000); }
   const clock = (s: number) => `${Math.floor(s / 60)}:${`${s % 60}`.padStart(2, '0')}`;
-  const send = (k: 'reverb' | 'delay') => Math.max(...preset.layers.map((l) => l.fx[k]));
-  /** MIX geral do efeito; se nenhuma camada manda sinal para ele, abre o envio junto */
-  function mixOf(k: 'reverb' | 'delay', mix: number): Preset { const s = snap(), open = mix > 0 && send(k) === 0; return { ...s, [k]: { ...s[k], mix }, layers: open ? s.layers.map((l) => ({ ...l, fx: { ...l.fx, [k]: 0.35 } })) : s.layers }; }
   /** o preset como saiu de fábrica, para voltar atrás */
   const orig = $derived.by(() => { const f = FACTORY.find((x) => x.id === preset.id); return f ? validatePreset(f) : null; });
   const changed = $derived(!!orig && JSON.stringify(orig) !== JSON.stringify(preset));
 
+  /** painel ao vivo: quatro controles, escolhidos por preset */
+  let tuning = $state<number | null>(null);
+  const panel = $derived(fixPanel(preset, preset.panel));
+  const over = $derived(config || picking !== null || tuning !== null), deck = $derived(!over && (tab === 'pads' || tab === 'drums'));
+  const short = (x: Param, v: number) => (x.unit === 'pct' ? `${Math.round(v * 100)}` : x.unit === 'bip' ? bip(v) : x.unit === 'db' ? `${v > 0 ? '+' : ''}${Math.round(v)}` : `${v.toFixed(1)}s`);
+  const home = (x: Param) => (orig && x.has(orig) ? x.get(orig) : x.def);
   function restore() { if (orig) commit(structuredClone($state.snapshot(orig)) as Preset); }
 
   // ---- acorde: só as teclas presas, com a transposição que o público ouve
@@ -250,6 +258,8 @@
   const cur = $derived(Math.min(sel, preset.layers.length - 1)), fx = $derived(preset.layers[cur].fx), syn = $derived(preset.layers[cur].synth), a = $derived(preset.arp), D = defaultFx();
   const edit = (o: Partial<Layer>): Preset => ({ ...snap(), layers: snap().layers.map((l, i) => (i === cur ? { ...l, ...o } : l)) });
   const withFx = <K extends keyof LayerFx>(k: K, o: Partial<LayerFx[K]> | number): Preset => { const f = snap().layers[cur].fx; return edit({ fx: { ...f, [k]: typeof o === 'number' ? o : { ...(f[k] as object), ...(o as object) } } }); };
+  /** mexer no SEND de um efeito desligado liga ele de novo */
+  const waken = (k: 'reverb' | 'delay', v: number): Preset => { const p = withFx(k, v); return v > 0 ? { ...p, [k]: { ...p[k], on: true } } : p; };
   const withSyn = (o: Partial<SynthCfg>): Preset => edit({ synth: { ...snap().layers[cur].synth, ...o } });
   type Sw = { [K in keyof LayerFx]: LayerFx[K] extends { on: boolean } ? K : never }[keyof LayerFx];
   const CHAIN: [Sw, string, string][] = [['comp', 'Compressor', '#a7ccd6'], ['wah', 'Auto-Wah', '#8fc9ae'], ['drive', 'Drive', '#e3a83b'], ['phaser', 'Phaser', '#f3b6ae'], ['chorus', 'Chorus', '#6fb1d6'], ['tape', 'Tape', '#dcc3a1'], ['tremolo', 'Tremolo', '#cfd36a'], ['rotary', 'Rotary', '#dc8f5a'], ['pump', 'Pump', '#b9a3d8']];
@@ -274,10 +284,14 @@
 
   // bateria: independente do preset; o kit só é carregado quando você abre a aba ou liga as teclas
   const drums = $state(loadDrums());
+  let mixing = $state(false);
   let drumReady = $state(false), flash = $state({ pad: 0, v: 0, n: 0 });
-  function sendDrums() { engine?.drums(drums.kit, drums.vol, { ...defaultFx(), reverb: drums.reverb }, drums.keys); saveDrums($state.snapshot(drums)); }
+  /** volume de cada peça do kit atual, de 0 a 1 */
+  const levels = $derived(Array.from({ length: 12 }, (_, i) => drums.levels[drums.kit]?.[i] ?? 1));
+  function setLevel(i: number, v: number) { drums.levels[drums.kit] = levels.map((x, j) => (j === i ? v : x)); sendDrums(); }
+  function sendDrums() { engine?.drums(drums.kit, drums.vol, { ...defaultFx(), reverb: drums.reverb }, drums.keys, levels.map((v) => v * v)); saveDrums($state.snapshot(drums)); }
   async function loadKit() { if (!lib) return; const k = drums.kit; drumReady = lib.isReady([k]); sendDrums(); pinAll(snap()); try { await lib.ensure([k]); if (k === drums.kit) drumReady = true; } catch (e) { loadError = e instanceof Error ? e.message : String(e); } }
-  const pinAll = (p: Preset) => lib?.pin([...instOf(p), ...(drums.keys || drumReady || tab === 'drums' ? [drums.kit] : [])]);
+  const pinAll = (p: Preset) => lib?.pin([...instOf(p), ...(drums.keys || drumReady || deck ? [drums.kit] : [])]);
   function hit(pad: number, vel: number) { if (engine?.suspended) activate(); engine?.hit(pad, vel); flash = { pad, v: vel / 127, n: flash.n + 1 }; lastNote = performance.now(); }
   /** a fita aparece nos presets de solo, sintetizador e guitarra */
   const showBend = $derived(preset.layers.some((l) => canBend(l.instrument) && !['Pads', 'Strings'].includes(INSTRUMENTS[l.instrument].group)));
@@ -289,9 +303,9 @@
   const TABS = [['presets', 'Presets'], ['layers', 'Layers'], ['fx', 'Effects'], ['arp', 'Arp'], ['pads', 'Pads'], ['drums', 'Drums']] as const;
   /** sentido do movimento: a tela e o nome entram do lado para onde você foi */
   let mainEl: HTMLDivElement;
-  $effect(() => { void tab; void config; void picking; void view; mainEl.scrollTop = 0; });
+  $effect(() => { void tab; void config; void picking; void tuning; void view; mainEl.scrollTop = 0; });
   let dir = $state(1), nameDir = $state(1);
-  function openTab(k: typeof tab) { const at = (x: string) => TABS.findIndex((t) => t[0] === x); dir = at(k) >= at(tab) ? 1 : -1; tab = k; config = false; picking = null; if (k === 'drums') void loadKit(); }
+  function openTab(k: typeof tab) { const at = (x: string) => TABS.findIndex((t) => t[0] === x); dir = at(k) >= at(tab) ? 1 : -1; tab = k; config = false; picking = tuning = null; if (k === 'drums' || k === 'pads') void loadKit(); }
 
   let taps: number[] = [];
   function tap() {
@@ -352,13 +366,13 @@
       if (e.code === 'Space' && !typing) { e.preventDefault(); panic(); }
       const pk = typing || e.ctrlKey || e.metaKey || e.altKey ? -1 : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='].indexOf(e.key);
       if (pk >= 0 && !e.repeat) void padPress(pk);
-      const dk = tab !== 'drums' || typing || e.ctrlKey || e.metaKey || e.altKey ? -1 : 'qwerasdfzxcv'.indexOf(e.key.toLowerCase());
+      const dk = !deck || typing || e.ctrlKey || e.metaKey || e.altKey ? -1 : 'qwerasdfzxcv'.indexOf(e.key.toLowerCase());
       if (dk >= 0 && e.key.length === 1 && !e.repeat) hit(dk, 105);
       if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && showBend && !e.repeat && !(e.target instanceof HTMLElement && e.target.closest('input, select, [role=slider]'))) { e.preventDefault(); bend(e.key === 'ArrowUp' ? 1 : -1); keyBend = true; }
       if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !typing && presets.length > 1 && !(e.target instanceof HTMLInputElement)) {
         go(e.key === 'ArrowRight' ? 1 : -1);
       }
-      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && tab !== 'drums') { if (e.key.toLowerCase() === 'f') freeze(); else if (e.key.toLowerCase() === 'g') void record(); }
+      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !deck) { if (e.key.toLowerCase() === 'f') freeze(); else if (e.key.toLowerCase() === 'g') void record(); }
     };
     const offKey = (e: KeyboardEvent) => { if (keyBend && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { keyBend = false; bend(0); } };
     addEventListener('keyup', offKey);
@@ -381,7 +395,7 @@
       navigator.storage?.persist?.().catch(() => {});
       await seed();
       const last = await store.getLast();
-      preset = structuredClone($state.snapshot(presets.find((p) => p.id === last.id) ?? presets[0])) as Preset;
+      preset = validatePreset($state.snapshot(presets.find((p) => p.id === last.id) ?? presets[0]));
       engine.setPreset(snap());
       connectMidi();
       await loadSounds();
@@ -399,11 +413,14 @@
 {#snippet knob(label: string, value: number, make: (x: number) => Preset, def = 0, fmt = pct, min = 0, max = 1)}
   <Knob {label} {value} {def} {fmt} {min} {max} oninput={(x) => live(make(x))} onchange={(x) => commit(make(x))} />
 {/snippet}
+{#snippet bar(label: string, color: string, value: number, def: number, set: (v: number) => void, min = 0, max = 1, fmt = pct)}
+  <Slab row {label} {color} {value} {def} {min} {max} {fmt} oninput={set} onchange={set} />
+{/snippet}
 {#snippet tempo()}
   <div class="bpm"><Stepper label="BPM" value={preset.bpm} min={40} max={220} fmt={(v) => `${v}`} onchange={(bpm) => commit({ ...snap(), bpm })} /><button type="button" class="tapt" onclick={tap}>Tap tempo</button></div>
 {/snippet}
 
-<main class={['app', { over: config || picking !== null }]} data-tab={tab}>
+<main class={['app', { over, deck }]} data-tab={tab}>
   <header class="slab">
     <Strings {notes} light={quality === 'leve'} />
     <div class="bar">
@@ -414,8 +431,8 @@
       {#if inSet}<span class="up" data-testid="next-up">{setl.pos + 1} de {setl.ids.length}{nextUp ? `, a seguir ${nextUp}` : ''}</span>{/if}
       {#if loadError}<span role="alert">{loadError} <button type="button" class="flat" onclick={loadSounds}>Tentar de novo</button></span>
       {:else if progress < 1}<span class="load" data-testid="progress">Carregando som {Math.round(progress * 100)}%</span>{/if}
-      <button type="button" class="flat cfg" aria-pressed={config} onclick={() => { config = !config; picking = null; }}>Ajustes</button>
-      <button type="button" class="panic" data-testid="panic" onclick={panic} aria-label="Pânico: silenciar tudo">Pânico</button>
+      <button type="button" class="flat cfg" aria-pressed={config} onclick={() => { config = !config; picking = tuning = null; }}>Ajustes</button>
+      <button type="button" class="panic" data-testid="panic" onclick={panic} aria-label="Pânico: silenciar tudo" title="Corta na hora tudo o que está soando: nota presa, pad, Freeze">Pânico</button>
     </div>
     <div class="title">
       <div class="nav"><button type="button" class="flat" aria-label="Preset anterior" disabled={inSet && setl.pos === 0} onclick={() => go(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2L6 12l11 10z" /></svg></button><button type="button" class="flat" aria-label="Próximo preset" disabled={inSet && !nextUp} onclick={() => go(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2l11 10L7 22z" /></svg></button></div>
@@ -439,9 +456,9 @@
 
   {#if needsTap}<button type="button" class="tap" data-testid="tap" onclick={activate}>Toque na tela uma vez para ligar o som</button>{/if}
 
-  <nav class={['tabs', { away: config || picking !== null }]} style="--i:{TABS.findIndex((t) => t[0] === tab)}" aria-label="Seções">
+  <nav class={['tabs', { away: over }]} style="--i:{TABS.findIndex((t) => t[0] === tab)}" aria-label="Seções">
     {#each TABS as [k, label] (k)}
-      <button type="button" aria-pressed={!config && picking === null && tab === k} onclick={() => openTab(k)}>{label}</button>
+      <button type="button" aria-pressed={!over && tab === k} onclick={() => openTab(k)}>{label}</button>
     {/each}
   </nav>
 
@@ -452,6 +469,8 @@
           <div style="--fam:{FAMILY[g]}"><h2><i><Glyph group={g} /></i>{g}</h2>{#each Object.entries(INSTRUMENTS).filter(([, x]) => x.group === g) as [id, x] (id)}<button type="button" aria-pressed={preset.layers[picking]?.instrument === id} onclick={() => pick(picking!, id)}>{x.name}</button>{/each}</div>
         {/each}
       </section>
+    {:else if tuning !== null}
+      <Panel {preset} {panel} slot={tuning} show={(id) => short(PARAM[id], PARAM[id].get(preset))} onslot={(i) => (tuning = i)} onchange={(x) => commit({ ...snap(), panel: x })} ondone={() => (tuning = null)} />
     {:else if config}
       <section class="ajustes" aria-label="Ajustes">
         <div>
@@ -467,6 +486,7 @@
           <div class="bk"><button type="button" onclick={exportAll}>Exportar backup</button><label>Importar backup<input type="file" accept=".json,application/json" onchange={(e) => importAll(e.currentTarget.files?.[0])} /></label></div>
           <p>O backup leva presets, repertório, favoritos e ajustes para outro aparelho. Ao importar, um preset do arquivo substitui o de mesma origem.</p>
           <p>Teclas do computador: setas trocam o preset, 1 a = ligam os pads, F congela, G grava, espaço silencia tudo.</p>
+          <p>Pânico corta na hora tudo o que está soando: nota presa, pad contínuo ou Freeze. Não apaga nem muda nada.</p>
           {#if changed}<button type="button" class="del" onclick={restore}>Desfazer as mudanças em {preset.name}</button>{/if}
           {#if presets.length > 1}<button type="button" class="del" onclick={() => { config = false; void removePreset(); }}>Excluir o preset {preset.name}</button>{/if}
         </div>
@@ -500,24 +520,27 @@
         {/if}
       </section>
     {:else if tab === 'layers'}
-      <section class="layers" aria-label="Layers">
+      <section class="lay" aria-label="Layers">
+        <p class="intro">{preset.zones.length ? 'O teclado está dividido: cada som toca só na faixa de teclas escrita embaixo do nome dele.' : preset.layers.length > 1 ? `Este preset junta ${preset.layers.length} sons. Cada tecla toca todos ao mesmo tempo; use os faders para dosar cada um.` : 'Este preset usa um som só. Some outro para tocarem juntos na mesma tecla, como piano com cordas, ou divida o teclado entre as mãos.'}</p>
+        <div class="layers">
         {#each preset.layers as l, i (l.id)}
           <LayerStrip layer={l} index={i} color={LAYER_COLORS[i % 4]} zoneLabel={waiting === `camada ${l.id}` ? 'Carregando o som novo' : zoneLabel(l)} hit={hits[i]} onpick={() => (picking = i)}
             onchange={(x) => setLayer(i, x)} onlive={(vol, pan) => engine?.gain(l.id, vol, pan)} onremove={preset.layers.length > 1 ? () => removeLayer(i) : undefined} />
         {/each}
-        <div class="side"><div class="more">
+        <div class="side">{#if preset.layers.length < 4}<div class="sum" role="group" aria-label="Somar um som"><h2>Somar um som</h2>{#each PARTNERS.filter((x) => !preset.layers.some((l) => l.instrument === x)).slice(0, 8) as x (x)}<button type="button" class={{ wait: waiting === `soma ${x}` }} style="--fam:{FAMILY[INSTRUMENTS[x].group]}" onclick={() => addSound(x)}><i><Glyph group={INSTRUMENTS[x].group} /></i>{INSTRUMENTS[x].name}</button>{/each}<button type="button" class="any" onclick={addLayer}>Escolher na lista completa</button></div>{/if}
+        <div class="more"><h2>Dividir o teclado</h2>
           <div class="tr"><Stepper label="Transpose" value={preset.globalTranspose} min={-12} max={12} onchange={(v) => commit({ ...preset, globalTranspose: v })} /></div>
-          {#if preset.layers.length < 4}<button type="button" onclick={addLayer}>Adicionar camada</button>{/if}
-          <button type="button" class={{ on: learning }} data-testid="split-learn" disabled={preset.zones.length >= 4} onclick={() => (learning = !learning)}>{learning ? 'Toque a tecla da divisão' : 'Definir divisão'}</button>
-          {#if preset.zones.length}<button type="button" onclick={() => commit(clearSplits(snap()))}>Remover divisões</button>{/if}
-          <label class="sel"><span>Toque</span><select value={preset.velocityCurve} onchange={(e) => commit({ ...preset, velocityCurve: e.currentTarget.value as VelocityCurve })}><option value="soft">Suave</option><option value="normal">Normal</option><option value="hard">Firme</option><option value="fixed">Fixo</option></select></label>
+          <button type="button" class={{ on: learning }} data-testid="split-learn" disabled={preset.zones.length >= 4} onclick={() => (learning = !learning)}>{learning ? 'Toque a tecla onde divide' : 'Escolher a tecla'}</button>
+          {#if !preset.zones.length && preset.layers.length < 4}<button type="button" class={{ wait: waiting === 'baixo' }} onclick={addBass}>Baixo na mão esquerda</button>{/if}
+          {#if preset.zones.length}<button type="button" onclick={() => commit(clearSplits(snap()))}>Juntar o teclado de novo</button>{/if}
+          <label class="sel"><span>Força do toque</span><select value={preset.velocityCurve} onchange={(e) => commit({ ...preset, velocityCurve: e.currentTarget.value as VelocityCurve })}><option value="soft">Suave</option><option value="normal">Normal</option><option value="hard">Firme</option><option value="fixed">Fixo</option></select></label>
+        </div></div>
         </div>
-        {#if preset.layers.length < 4}<div class="sum" role="group" aria-label="Somar um som"><h2>Somar ao som atual</h2>{#each PARTNERS.filter((x) => !preset.layers.some((l) => l.instrument === x)).slice(0, 8) as x (x)}<button type="button" class={{ wait: waiting === `soma ${x}` }} style="--fam:{FAMILY[INSTRUMENTS[x].group]}" onclick={() => addSound(x)}><i><Glyph group={INSTRUMENTS[x].group} /></i>{INSTRUMENTS[x].name}</button>{/each}</div>{/if}</div>
       </section>
     {:else if tab === 'fx'}
       <section class="fx" aria-label="Effects">
         {#if preset.layers.length > 1}<div class="who" role="group" aria-label="Camada em edição">{#each preset.layers as l, i (l.id)}<button type="button" aria-pressed={i === cur} style="--k:{LAYER_COLORS[i % 4]}" onclick={() => (sel = i)}><b>{i + 1}</b>{INSTRUMENTS[l.instrument]?.name}</button>{/each}</div>{/if}
-        <div class="chain" role="group" aria-label="Efeitos, na ordem do sinal">{#each CHAIN as [k, name, color] (k)}<button type="button" style="--k:{color}" aria-pressed={fx[k].on} aria-label="{name}: {fx[k].on ? 'desligar' : 'ligar'}" onclick={() => commit(withFx(k, { on: !fx[k].on }))}><i></i>{name}</button>{/each}</div>
+        <div class="chain" role="group" aria-label="Efeitos, na ordem do sinal">{#each CHAIN as [k, name, color] (k)}<button type="button" style="--k:{color}" aria-pressed={fx[k].on} aria-label="{name}: {fx[k].on ? 'desligar' : 'ligar'}" onclick={() => commit(withFx(k, { on: !fx[k].on }))}><i></i>{name}</button>{/each}{#each [['delay', 'Delay', '#8fc9ae'], ['reverb', 'Reverb', '#f26a66']] as const as [k, name, color] (k)}<button type="button" style="--k:{color}" aria-pressed={sendOn(preset, k)} aria-label="{name}: {sendOn(preset, k) ? 'desligar' : 'ligar'}" onclick={() => commit(setSend(snap(), k, !sendOn(preset, k)))}><i></i>{name}</button>{/each}</div>
         <div class="rack">
           {#if fx.comp.on}<Pedal name="Compressor" color="#a7ccd6" on={fx.comp.on} act="Tirar Compressor" ontoggle={(on) => commit(withFx('comp', { on }))}>{@render knob('AMOUNT', fx.comp.amount, (amount) => withFx('comp', { amount }), D.comp.amount)}</Pedal>{/if}
           {#if fx.wah.on}<Pedal name="Auto-Wah" color="#8fc9ae" act="Tirar Auto-Wah" ontoggle={(on) => commit(withFx('wah', { on }))}>{@render knob('SENS', fx.wah.sens, (sens) => withFx('wah', { sens }), D.wah.sens)}{@render knob('PEAK', fx.wah.peak, (peak) => withFx('wah', { peak }), D.wah.peak)}{@render knob('MIX', fx.wah.mix, (mix) => withFx('wah', { mix }), D.wah.mix)}</Pedal>{/if}
@@ -528,9 +551,9 @@
           {#if fx.tremolo.on}<Pedal name="Tremolo" pulse={1 / (0.5 * 24 ** fx.tremolo.rate)} color="#cfd36a" on={fx.tremolo.on} act="Tirar Tremolo" ontoggle={(on) => commit(withFx('tremolo', { on }))}>{@render knob('RATE', fx.tremolo.rate, (rate) => withFx('tremolo', { rate }), D.tremolo.rate, (v) => Hz(0.5 * 24 ** v))}{@render knob('DEPTH', fx.tremolo.depth, (depth) => withFx('tremolo', { depth }), D.tremolo.depth)}{@render knob('SPREAD', fx.tremolo.spread, (spread) => withFx('tremolo', { spread }), 1)}</Pedal>{/if}
           {#if fx.rotary.on}<Pedal name="Rotary" pulse={fx.rotary.fast ? 0.15 : 1.25} color="#dc8f5a" on={fx.rotary.on} act="Tirar Rotary" ontoggle={(on) => commit(withFx('rotary', { on }))}><div class="col"><Seg label="Velocidade da Rotary" options={[['slow', 'Slow'], ['fast', 'Fast']]} value={fx.rotary.fast ? 'fast' : 'slow'} onchange={(v) => commit(withFx('rotary', { fast: v === 'fast' }))} /></div>{@render knob('MIX', fx.rotary.mix, (mix) => withFx('rotary', { mix }), 1)}</Pedal>{/if}
           {#if fx.pump.on}<Pedal name="Pump" color="#b9a3d8" pulse={(60 / preset.bpm) * BEATS[fx.pump.rate]} act="Tirar Pump" ontoggle={(on) => commit(withFx('pump', { on }))}><div class="wide"><Seg label="Ritmo do Pump" options={BEAT.filter(([b]) => ['1/2', '1/4', '1/8', '1/16'].includes(b))} value={fx.pump.rate} onchange={(rate) => commit(withFx('pump', { rate }))} /></div>{@render knob('AMOUNT', fx.pump.amount, (amount) => withFx('pump', { amount }), D.pump.amount)}{@render tempo()}</Pedal>{/if}
-          <Pedal name="Reverb" color="#f26a66">
+          <Pedal name="Reverb" color="#f26a66" on={sendOn(preset, 'reverb')} act={sendOn(preset, 'reverb') ? 'Desligar o Reverb' : 'Ligar o Reverb'} ontoggle={(on) => commit(setSend(snap(), 'reverb', on))}>
             <div class="wide"><Seg label="Tipo de reverb" options={ROOMS} value={preset.reverb.type} onchange={(type) => commit({ ...snap(), reverb: { ...snap().reverb, type } })} /></div>
-            {@render knob('SEND', fx.reverb, (x) => withFx('reverb', x), 0.4)}{@render knob('DECAY', preset.reverb.decay, (decay) => ({ ...snap(), reverb: { ...snap().reverb, decay } }), 0.45, (v) => `${Reverb.seconds(preset.reverb.type, v).toFixed(1)} s`)}{@render knob('PRE-DELAY', preset.reverb.predelay, (predelay) => ({ ...snap(), reverb: { ...snap().reverb, predelay } }), 0.1, (v) => `${Math.round(1 + v * 200)} ms`)}
+            {@render knob('SEND', fx.reverb, (x) => waken('reverb', x), 0.4)}{@render knob('DECAY', preset.reverb.decay, (decay) => ({ ...snap(), reverb: { ...snap().reverb, decay } }), 0.45, (v) => `${Reverb.seconds(preset.reverb.type, v).toFixed(1)} s`)}{@render knob('PRE-DELAY', preset.reverb.predelay, (predelay) => ({ ...snap(), reverb: { ...snap().reverb, predelay } }), 0.1, (v) => `${Math.round(1 + v * 200)} ms`)}
             {@render knob('DAMP', preset.reverb.damp, (damp) => ({ ...snap(), reverb: { ...snap().reverb, damp } }), 0.4)}{@render knob('LOW CUT', preset.reverb.lowcut, (lowcut) => ({ ...snap(), reverb: { ...snap().reverb, lowcut } }), 0.4, (v) => Hz(40 * 16 ** v))}{@render knob('MIX', preset.reverb.mix, (mix) => ({ ...snap(), reverb: { ...snap().reverb, mix } }), 0.6)}
           </Pedal>
           <Pedal name="EQ" color="#c8d4d1">{@render knob('LOW', fx.eq.low, (low) => withFx('eq', { low }), 0, dB, -12, 12)}{@render knob('MID', fx.eq.mid, (mid) => withFx('eq', { mid }), 0, dB, -12, 12)}{@render knob('HIGH', fx.eq.high, (high) => withFx('eq', { high }), 0, dB, -12, 12)}</Pedal>
@@ -541,9 +564,9 @@
             {/if}
             {@render knob('ATTACK', syn.attack, (attack) => withSyn({ attack }), 0, (v) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(1)} s`), 0, 3)}
           </Pedal>
-          <Pedal name="Delay" pulse={fx.delay > 0 ? delaySecs(preset.delay.time, preset.bpm) : 0} color="#8fc9ae">
+          <Pedal name="Delay" on={sendOn(preset, 'delay')} act={sendOn(preset, 'delay') ? 'Desligar o Delay' : 'Ligar o Delay'} ontoggle={(on) => commit(setSend(snap(), 'delay', on))} pulse={fx.delay > 0 ? delaySecs(preset.delay.time, preset.bpm) : 0} color="#8fc9ae">
             <div class="wide"><Seg label="Tempo do delay" options={DELAYS} value={preset.delay.time} onchange={(time) => commit({ ...snap(), delay: { ...snap().delay, time } })} /></div>
-            {@render knob('SEND', fx.delay, (x) => withFx('delay', x))}{@render knob('FEEDBACK', preset.delay.feedback, (feedback) => ({ ...snap(), delay: { ...snap().delay, feedback } }), 0.35)}{@render knob('TONE', preset.delay.tone, (tone) => ({ ...snap(), delay: { ...snap().delay, tone } }), 0.5)}{@render knob('MIX', preset.delay.mix, (mix) => ({ ...snap(), delay: { ...snap().delay, mix } }), 0.6)}{@render tempo()}
+            {@render knob('SEND', fx.delay, (x) => waken('delay', x))}{@render knob('FEEDBACK', preset.delay.feedback, (feedback) => ({ ...snap(), delay: { ...snap().delay, feedback } }), 0.35)}{@render knob('TONE', preset.delay.tone, (tone) => ({ ...snap(), delay: { ...snap().delay, tone } }), 0.5)}{@render knob('MIX', preset.delay.mix, (mix) => ({ ...snap(), delay: { ...snap().delay, mix } }), 0.6)}{@render tempo()}
           </Pedal>
           {#if canBend(preset.layers[cur].instrument)}<Pedal name="Bend" color="#e3a83b"><div class="col bendsel"><button type="button" aria-pressed={preset.bend.keys} onclick={() => commit({ ...snap(), bend: { ...snap().bend, keys: !preset.bend.keys } })}>Teclas graves</button><button type="button" aria-pressed={preset.bend.pedal} onclick={() => commit({ ...snap(), bend: { ...snap().bend, pedal: !preset.bend.pedal } })}>Pedal sobe 1 tom</button></div></Pedal>{/if}
           <Pedal name="Master" color="#edf1ec">{@render knob('TONE', preset.tone, (tone) => ({ ...snap(), tone }), 0, bip, -1, 1)}{@render knob('GLUE', preset.comp, (comp) => ({ ...snap(), comp }), 0.4)}{@render knob('VOLUME', preset.masterVolume, (masterVolume) => ({ ...snap(), masterVolume }), 0.9)}</Pedal>
@@ -560,49 +583,47 @@
         </Pedal>
         <div class="who col2"><h2>Camadas no arpejador</h2>{#each preset.layers as l, i (l.id)}<button type="button" aria-pressed={l.arp} style="--k:{LAYER_COLORS[i % 4]}" onclick={() => setLayer(i, { ...l, arp: !l.arp })}><b>{i + 1}</b>{INSTRUMENTS[l.instrument]?.name}</button>{/each}</div>
       </section>
-    {:else if tab === 'drums'}
-      <section class={['padpage drumpage', { ok: drumReady }]} aria-label="Drums">
-        <div class={['grid', { dim: !drumReady }]}><Drums kit={drums.kit} {flash} onhit={hit} /></div>
-        <div class="padctl">
-          <Seg label="Kit" options={KITS.map((k) => [k, INSTRUMENTS[k].name.replace(' Kit', '')])} value={drums.kit} onchange={(k) => { drums.kit = k; void loadKit(); }} />
-          <div class="ks"><Knob label="VOLUME" value={drums.vol} def={0.8} onchange={(v) => { drums.vol = v; sendDrums(); }} oninput={(v) => { drums.vol = v; sendDrums(); }} /><Knob label="REVERB" value={drums.reverb} def={0.15} onchange={(v) => { drums.reverb = v; sendDrums(); }} oninput={(v) => { drums.reverb = v; sendDrums(); }} /></div>
-          <label class="tg"><input type="checkbox" checked={drums.keys} onchange={(e) => { drums.keys = e.currentTarget.checked; void loadKit(); }} /><span>Tocar nas teclas<small>A oitava mais grave vira bateria; o resto continua com o seu som.</small></span></label>
-          <p>{drumReady ? 'Toque mais embaixo na peça para bater mais forte.' : 'Carregando o kit.'}</p>
-        </div>
-      </section>
     {:else}
-      <section class="padpage" aria-label="Pads">
-        <div class="grid"><Pads active={padKey} loading={padWait} fade={pads.fade} onkey={padPress} /></div>
-        <div class="padctl">
-          <Seg label="Uso do pad" options={PAD_USES} value={pads.use} onchange={(u) => { pads.use = u; sendPad(); }} />
-          <Seg label="Som do pad" options={PAD_SOUNDS} value={pads.sound} onchange={padSound} />
-          <div class="ks"><Knob label="VOLUME" value={pads.vol} def={0.65} onchange={(v) => { pads.vol = v; sendPad(); }} oninput={(v) => { pads.vol = v; sendPad(); }} /><Knob label="HIGH" value={pads.tone} min={-12} max={12} fmt={dB} onchange={(v) => { pads.tone = v; sendPad(); }} oninput={(v) => { pads.tone = v; sendPad(); }} />
-            <Knob label="REVERB" value={pads.reverb} def={0.2} onchange={(v) => { pads.reverb = v; sendPad(); }} oninput={(v) => { pads.reverb = v; sendPad(); }} /><Knob label="FADE" value={pads.fade} min={0.5} max={8} def={3} fmt={(v) => `${v.toFixed(1)} s`} onchange={(v) => { pads.fade = v; sendPad(); }} /></div>
-          <p>{padKey === null ? 'Toque um tom para começar. Ele segue tocando enquanto você troca de preset.' : 'Toque outro tom para passar com fade, ou o mesmo para encerrar.'}</p>
+      <section class={['deck', tab, { mixing }]} aria-label={tab === 'pads' ? 'Pads' : 'Drums'}>
+        <div class="tones">
+          <div class="picks"><Pick label="Som do pad" options={PAD_SOUNDS} value={pads.sound} onchange={padSound} /><div class="use"><Pick label="Uso do pad" options={PAD_USES} value={pads.use} onchange={(u) => { pads.use = u; sendPad(); }} /></div></div>
+          <div class="grid"><Pads active={padKey} loading={padWait} fade={pads.fade} onkey={padPress} /></div>
+          <button type="button" class="stop" disabled={padKey === null} onclick={() => padKey !== null && void padPress(padKey)}><b>{padKey === null ? '' : NOTE[padKey]}</b><span>{padKey === null ? 'Toque um tom' : 'Parar com fade'}</span><i></i></button>
+          {#if tab === 'pads'}<div class="mix">
+            {@render bar('VOLUME', '#e3a83b', pads.vol, 0.65, (v) => { pads.vol = v; sendPad(); })}{@render bar('REVERB', '#f26a66', pads.reverb, 0.2, (v) => { pads.reverb = v; sendPad(); })}
+            {@render bar('HIGH', '#edf1ec', pads.tone, 0, (v) => { pads.tone = v; sendPad(); }, -12, 12, dB)}{@render bar('FADE', '#a7ccd6', pads.fade, 3, (v) => { pads.fade = v; sendPad(); }, 0.5, 8, (v) => `${v.toFixed(1)} s`)}
+          </div>{/if}
+        </div>
+        <div class={['hits', { ok: drumReady }]}>
+          <div class="picks"><Pick label="Kit de bateria" options={KITS.map((k) => [k, INSTRUMENTS[k].name.replace(' Kit', '')] as const)} value={drums.kit} onchange={(k) => { drums.kit = k; void loadKit(); }} />
+            {#if tab === 'drums'}<button type="button" class="tgl" aria-pressed={drums.keys} title="A oitava mais grave do teclado vira bateria; o resto continua com o seu som" onclick={() => { drums.keys = !drums.keys; void loadKit(); }}>Tocar nas teclas</button><button type="button" class="tgl vols" aria-pressed={mixing} onclick={() => (mixing = !mixing)}>Volumes</button>{/if}</div>
+          <div class={['grid', { dim: !drumReady }]} aria-busy={!drumReady}><Drums kit={drums.kit} {flash} onhit={hit} /></div>
+          {#if tab === 'drums'}<div class="mix">
+            {@render bar('KIT', '#e3a83b', drums.vol, 0.8, (v) => { drums.vol = v; sendDrums(); })}{@render bar('REVERB', '#f26a66', drums.reverb, 0.15, (v) => { drums.reverb = v; sendDrums(); })}
+            {#each INSTRUMENTS[drums.kit]?.kit?.pads ?? [] as n, i (i)}{@render bar(n, HUE[i], levels[i], 1, (v) => setLevel(i, v))}{/each}
+          </div>{/if}
         </div>
       </section>
     {/if}
   </div>
 
-  <section class="live" aria-label="Ao vivo">
+  {#if !deck}<section class="live" aria-label="Ao vivo">
     {#if preset.layers.length > 1}<div class="mutes">{#each preset.layers as l, i (l.id)}<button type="button" aria-pressed={l.enabled} style="--k:{LAYER_COLORS[i % 4]}" aria-label="{INSTRUMENTS[l.instrument]?.name}: {l.enabled ? 'silenciar' : 'ligar'}" onclick={() => setLayer(i, { ...l, enabled: !l.enabled })}><i><Glyph group={INSTRUMENTS[l.instrument]?.group ?? 'Pianos'} live={held && l.enabled && quality === 'alta'} /></i></button>{/each}</div>{/if}
     <div class="slabs">
-      <Slab label="TONE" color="#edf1ec" min={-1} def={orig?.tone ?? 0} value={preset.tone} fmt={bip} oninput={(tone) => live({ ...snap(), tone })} onchange={(tone) => commit({ ...snap(), tone })} />
-      <Slab label="REVERB" color="#f26a66" delay={40} def={orig?.reverb.mix ?? 0.6} value={send('reverb') ? preset.reverb.mix : 0} oninput={(v) => live(mixOf('reverb', v))} onchange={(v) => commit(mixOf('reverb', v))} />
-      <Slab label="DELAY" color="#8fc9ae" delay={80} def={0} value={send('delay') ? preset.delay.mix : 0} oninput={(v) => live(mixOf('delay', v))} onchange={(v) => commit(mixOf('delay', v))} />
-      <Slab label="VOLUME" color="#e3a83b" delay={120} def={orig?.masterVolume ?? 0.9} value={preset.masterVolume} oninput={(masterVolume) => live({ ...snap(), masterVolume })} onchange={(masterVolume) => commit({ ...snap(), masterVolume })} />
+      {#each panel.map((id) => PARAM[id]) as x, i (i)}<Slab label={x.label} color={x.color} delay={i * 40} min={x.min} max={x.max} def={home(x)} value={x.get(preset)} fmt={(v) => short(x, v)} oninput={(v) => live(x.set(snap(), v, orig))} onchange={(v) => commit(x.set(snap(), v, orig))} />{/each}
     </div>
     <div class="sw">
       <button type="button" class="ice" aria-pressed={frozen} onclick={freeze}>Freeze</button>
       <button type="button" aria-pressed={preset.arp.on} onclick={() => commit({ ...snap(), arp: { ...snap().arp, on: !preset.arp.on } })}>Arp</button>
-      <button type="button" aria-pressed={settings.band} onclick={() => setSetting('band', !settings.band)}>Banda</button>
+      <button type="button" aria-pressed={settings.band} title="Tira o grave do seu som para não brigar com o baixo e o bumbo da banda" onclick={() => setSetting('band', !settings.band)}>Banda</button>
       <button type="button" class="rec" aria-pressed={recAt > 0} aria-label={recAt ? 'Parar a gravação' : 'Gravar'} onclick={record}><i></i>{recAt ? clock(recSecs) : 'Gravar'}</button>
+      <button type="button" class="swap" aria-pressed={tuning !== null} aria-label="Trocar controles" onclick={() => { tuning = tuning === null ? 0 : null; config = false; picking = null; }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h3v7H4zM4 15h3v7H4zM2 10h7v4H2zM17 2h3v3h-3zM17 11h3v11h-3zM15 6h7v4h-7z" /></svg><span>Trocar controles</span></button>
     </div>
   </section>
 
-  {#if showBend && tab !== 'drums' && tab !== 'fx'}<section class="bend"><Bend onbend={bend} /></section>{/if}
-  {#if tab !== 'pads' && tab !== 'drums' || config || picking !== null}<section class="padbar"><Pads active={padKey} loading={padWait} fade={pads.fade} onkey={padPress} /></section>{/if}
-  <section class="kbd"><Keyboard {notes} {preset} drums={drums.keys} onnote={(n, v) => { if (engine?.suspended) void activate(); onMidi(new Uint8Array([v ? 0x90 : 0x80, n, v]), performance.now()); }} /></section>
+  {#if showBend && tab !== 'fx'}<section class="bend"><Bend onbend={bend} /></section>{/if}
+  <section class="padbar"><Pads active={padKey} loading={padWait} fade={pads.fade} onkey={padPress} /></section>
+  <section class="kbd"><Keyboard {notes} {preset} drums={drums.keys} onnote={(n, v) => { if (engine?.suspended) void activate(); onMidi(new Uint8Array([v ? 0x90 : 0x80, n, v]), performance.now()); }} /></section>{/if}
 </main>
 
 <style>
@@ -652,13 +673,21 @@
   h2 { margin: 0; font: 700 18px/1.2 var(--f); }
   .fx { padding: 12px 14px; display: grid; gap: 10px; align-content: start; } .who { display: flex; flex-wrap: wrap; gap: 3px; }
   .who button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px 0 0; border: 0; background: var(--key); font-weight: 600; text-align: left; line-height: 1.1; } .who b { align-self: stretch; width: 42px; display: grid; place-items: center; background: var(--line); font: 800 19px var(--f); } .who button[aria-pressed='true'] { background: var(--ink); color: var(--bg); } .who button[aria-pressed='true'] b { background: var(--k); color: var(--bg); }
-  .chain { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 2px; } .chain button { position: relative; isolation: isolate; overflow: hidden; min-height: 50px; padding: 0 8px; border: 0; background: var(--key); font: 700 15px var(--f); font-stretch: 80%; display: flex; align-items: center; gap: 8px; text-align: left; transition: color .16s; } .chain button::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--k); transform: scaleX(0); transform-origin: left; transition: transform .24s cubic-bezier(.2, .8, .2, 1); } .chain i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--k); } .chain button[aria-pressed='true'] { color: #0f1b1c; } .chain button[aria-pressed='true']::before { transform: none; } .chain button[aria-pressed='true'] i { background: #0f1b1c; }
+  .chain { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; } .chain button { position: relative; isolation: isolate; overflow: hidden; min-height: 50px; padding: 0 8px; border: 0; background: var(--key); font: 700 15px var(--f); font-stretch: 80%; display: flex; align-items: center; gap: 8px; text-align: left; transition: color .16s; } .chain button::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--k); transform: scaleX(0); transform-origin: left; transition: transform .24s cubic-bezier(.2, .8, .2, 1); } .chain i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--k); } .chain button[aria-pressed='true'] { color: #0f1b1c; } .chain button[aria-pressed='true']::before { transform: none; } .chain button[aria-pressed='true'] i { background: #0f1b1c; }
   .rack { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; } .rack > :global(.p) { flex: 1 1 auto; max-width: 100%; } .rack > :global(.p[aria-label='Reverb']) { flex-basis: 590px; } .rack :global(.wide .seg button) { padding: 0 10px; }
   .wide { flex-basis: 100%; } .rack .wide, .arp { --key: #0f1b1c26; } .rack :global(.wide .seg button[aria-pressed='true']), .rack :global(.col .seg button[aria-pressed='true']), .arp :global(.p .seg button[aria-pressed='true']) { background: #0f1b1c; color: #fff; } .col { --key: #0f1b1c26; align-self: center; }
   .rack :global(.off), .arp :global(.off) { --key: #213435; } .arp :global(.off .bpm) { --mut: #9db0ad; --key: #213435; }
   .bpm { display: grid; gap: 4px; width: 190px; align-self: center; --key: #0f1b1c26; --mut: #0f1b1c; } .bpm :global(.st) { grid-template-columns: 2.8em 44px minmax(3ch, 1fr) 44px; } .tapt { min-height: 46px; border: 0; border-radius: 3px; background: #0f1b1c; color: #fff; font: 700 16px var(--f); } .tapt:active { background: #fff; color: #0f1b1c; }
   .arp { padding: 14px; display: grid; grid-template-columns: minmax(0, 760px) 240px; gap: 20px; align-content: start; } .arp .row { flex-basis: 100%; display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; font: 700 14px var(--f); } .col2 { --key: #213435; display: grid; align-content: start; }
-  .padpage { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; padding: 14px; } .padpage .grid { --cols: 4; min-height: 230px; } .padctl { display: grid; gap: 16px; align-content: start; --arc: var(--red); --rail: var(--line); --cap: var(--key); } .padctl p { margin: 0; color: var(--mut); } .ks { display: flex; gap: 8px; }
+  /* pads e bateria na mesma tela, sem o teclado: o lado da aba aberta fica maior */
+  .app.deck { grid-template-columns: 116px minmax(0, 1fr); grid-template-areas: 'slab slab' 'tap tap' 'tabs main'; grid-template-rows: auto auto minmax(0, 1fr); } .app.deck .main > section { height: 100%; }
+  .deck.pads { --l: 1.5fr; --kc: 3; } .deck.drums { --l: .5fr; --kc: 4; } section.deck { display: grid; grid-template-columns: minmax(0, var(--l)) minmax(0, 1fr); gap: 14px; padding: 12px; }
+  .tones, .hits { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 8px; min-height: 0; } .tones .grid { --cols: 3; } .grid { min-height: 0; } .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; } .drums .use { display: none; }
+  .tgl { min-height: 40px; border: 0; border-radius: 3px; background: var(--key); font: 700 16px var(--f); font-stretch: 84%; } .tgl[aria-pressed='true'] { background: var(--ink); color: var(--bg); } .vols { display: none; }
+  .stop { height: 54px; display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 0 16px; border: 0; border-radius: 3px; background: var(--pan); text-align: left; font-weight: 600; color: var(--mut); transition: background .2s, color .2s; } .stop b { font: 800 26px/1 var(--f); } .stop i { width: 22px; height: 22px; background: var(--line); } .stop:not(:disabled) { background: var(--red); color: #fff; } .stop:not(:disabled) i { background: #fff; } .stop:active:not(:disabled) { background: var(--red-2); } .stop:disabled { grid-template-columns: 0 minmax(0, 1fr) auto; cursor: default; }
+  .mix { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 46px; gap: 8px 12px; } .pads .mix { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .intro { margin: 0; padding: 14px 18px 0; max-width: 78ch; font-size: 18px; color: var(--mut); } .lay { display: grid; grid-template-rows: auto minmax(0, 1fr); } .more h2 { grid-column: 1 / -1; margin-top: 2px; } .sum .any { grid-column: 1 / -1; justify-content: center; background: none; box-shadow: inset 0 0 0 1px var(--line); } .more .wait { background: var(--ochre); color: var(--bg); }
+  .swap { grid-column: 1 / -1; } .swap svg { width: 18px; height: 18px; fill: currentColor; }
   .padbar { grid-area: pads; padding: 3px; border-top: 1px solid var(--line); height: 58px; }
   .picker { padding: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 16px 10px; align-content: start; } .picker > div { display: grid; gap: 2px; align-content: start; } .picker h2 { margin-bottom: 6px; display: flex; align-items: center; gap: 10px; min-height: 30px; } .picker h2 i { flex: none; width: 24px; height: 24px; color: var(--fam); } .picker button { min-height: 48px; padding: 0 12px; border: 0; background: var(--key); text-align: left; font-weight: 600; font-size: 17px; line-height: 1.1; } .picker button:active, .picker button[aria-pressed='true'] { background: var(--fam); color: var(--bg); }
   .ajustes { padding: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px 60px; align-content: start; } .ajustes > div { display: grid; gap: 18px; align-content: start; } .ajustes p { margin: 0; color: var(--mut); max-width: 70ch; } .del { justify-self: start; } .bk { display: flex; flex-wrap: wrap; gap: 8px; } .bk > * { min-height: 54px; padding: 0 18px; border: 0; border-radius: 3px; background: var(--key); font-weight: 700; display: flex; align-items: center; cursor: pointer; } .bk > :active { background: var(--ink); color: var(--bg); } .bk input { position: absolute; opacity: 0; width: 1px; height: 1px; } .bk label:focus-within { outline: 3px solid var(--ochre); outline-offset: 2px; }
@@ -669,21 +698,35 @@
   @media (max-width: 1100px) { .fams button { padding: 0 12px; } }
   @media (max-width: 860px) {
     .app { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'slab slab' 'tap tap' 'tabs tabs' 'main bend' 'live live' 'pads pads' 'kbd kbd'; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto clamp(76px, 11vh, 130px); }
-    .live { grid-template-rows: 46px 42px; gap: 6px; padding: 6px 8px; border: 0; border-top: 1px solid var(--line); } .slabs { grid-row: 1; } .sw { grid-row: 2; grid-template-columns: repeat(4, 1fr); } .sw button { min-height: 0; } .mutes { display: none; } .padbar { height: 50px !important; } .side { flex: 0 0 100%; } .row { grid-template-columns: minmax(0, 1fr) repeat(3, 46px); } .row .play { grid-template-columns: 46px minmax(0, 1fr); } .play b { font-size: 20px; }
+    .live { grid-template-rows: 46px 42px; gap: 6px; padding: 6px 8px; border: 0; border-top: 1px solid var(--line); } .slabs { grid-row: 1; } .sw { grid-row: 2; grid-template-columns: repeat(4, 1fr) 46px; } .swap { grid-column: auto; } .swap span { display: none; } .sw button { min-height: 0; } .mutes { display: none; } .padbar { height: 50px !important; } .side { flex: 0 0 100%; } .row { grid-template-columns: minmax(0, 1fr) repeat(3, 46px); } .row .play { grid-template-columns: 46px minmax(0, 1fr); } .play b { font-size: 20px; }
     .slab { padding: max(10px, env(safe-area-inset-top)) 14px 12px; } .bar { gap: 4px 10px; flex-wrap: wrap; } .brand { display: none; } .panic { min-width: 96px; font-size: 18px; } .cfg { margin: 0 0 0 auto; } .flat { padding: 0 11px; }
     .status, .lat, .up, .load, .bar [role='alert'] { font-size: 15px; } .lat { display: none; } .title { gap: 8px; } .globals .flat { padding: 0 9px; font-size: 15px; font-stretch: 80%; } .status { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .up, .load, .bar [role='alert'] { order: 2; }
     .clip { flex-basis: 100%; } .nav { order: 2; } .nav .flat { width: 44px; height: 46px; min-height: 46px; } .chord { height: 44px; min-width: 70px; font-size: 24px; padding: 0 12px; } .fav { width: 40px; height: 40px; } .globals { order: 3; flex: 1; gap: 6px; } .globals .orig { display: none; } .globals :global(.st) { grid-template-columns: 42px 40px 42px; } .globals :global(.lb) { display: none; } .globals :global(.st > *), .globals .flat { height: 46px; min-height: 46px; }
     .tabs { grid-auto-flow: column; grid-auto-columns: 1fr; grid-auto-rows: 54px; border: 0; border-bottom: 1px solid var(--line); } .tabs button { font-size: 15px; font-stretch: 85%; padding: 0; }
-    .presets { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(72px, auto); } .fams button { flex: none; padding: 0 13px; } .chain { grid-template-columns: repeat(3, 1fr); } .tabs::before { width: calc(100% / 6); height: 100%; transform: translateX(calc(var(--i) * 100%)); } .tabs.away::before { transform: translateX(calc(var(--i) * 100%)) scaleY(0); } .pre { padding: 6px 48px 6px 12px; } .pre i { right: 9px; width: 30px; height: 30px; margin-top: -15px; } .pre b { font-size: 19px; } .layers > :global(.ly) { flex-basis: 100%; } .rack > :global(.p) { flex: 1 1 auto; } .arp, .padpage { grid-template-columns: minmax(0, 1fr); } .arp .row { grid-template-columns: 1fr; gap: 4px; } .padpage .grid { --cols: 3; min-height: 250px; } .picker { grid-template-columns: 1fr 1fr; } .padbar { overflow-x: auto; } .padbar :global(.pads) { min-width: 620px; }
+    .presets { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(72px, auto); } .fams button { flex: none; padding: 0 13px; } .chain { grid-template-columns: repeat(4, 1fr); } .chain button { padding: 0 6px; gap: 6px; font-size: 14px; font-stretch: 72%; } .tabs::before { width: calc(100% / 6); height: 100%; transform: translateX(calc(var(--i) * 100%)); } .tabs.away::before { transform: translateX(calc(var(--i) * 100%)) scaleY(0); } .pre { padding: 6px 48px 6px 12px; } .pre i { right: 9px; width: 30px; height: 30px; margin-top: -15px; } .pre b { font-size: 19px; } .layers > :global(.ly) { flex-basis: 100%; } .rack > :global(.p) { flex: 1 1 auto; } .arp { grid-template-columns: minmax(0, 1fr); } .arp .row { grid-template-columns: 1fr; gap: 4px; } .picker { grid-template-columns: 1fr 1fr; } .padbar { overflow-x: auto; } .padbar :global(.pads) { min-width: 620px; }
+    .app.deck { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'slab' 'tap' 'tabs' 'main'; grid-template-rows: auto auto auto minmax(0, 1fr); }
+    section.deck { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 8px; } .deck.pads { --kc: 6; grid-template-rows: minmax(0, 1fr) 108px; } .deck.drums { --kc: 3; grid-template-rows: 96px minmax(0, 1fr); } .pads .hits .picks, .drums .tones .picks, .drums .stop { display: none; } .pads .hits, .drums .tones { grid-template-rows: minmax(0, 1fr); } .drums .tones .grid { --cols: 6; } .drums .tones :global(button) { min-height: 0; font-size: 19px; } .pads .hits .grid :global(button) { padding: 6px; } .pads .hits .grid :global(b) { font-size: 13.5px; font-stretch: 70%; } .pads .hits .grid :global(small) { display: none; }
+    .drums .picks { grid-template-columns: 1fr 1fr; } .drums .picks > :global(.k) { grid-column: 1 / -1; } .vols { display: block; } .drums .mix { display: none; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(38px, 1fr); gap: 6px 14px; min-height: 0; } .drums.mixing .hits .grid { display: none; } .drums.mixing .hits { grid-template-rows: auto minmax(0, 1fr); } .drums.mixing .mix { display: grid; } .pads .mix { grid-template-columns: 1fr 1fr; grid-auto-rows: 42px; }
+    .intro { padding: 12px 14px 0; font-size: 16px; }
+  }
+  /* celular estreito: o cabeçalho cabe em três linhas; nos pads ele encolhe para duas */
+  @media (max-width: 400px) { .status { max-width: 34vw; } .flat { padding: 0 9px; } .panic { min-width: 88px; } .nav .flat { width: 38px; } .title { gap: 6px; } .globals :global(.st) { grid-template-columns: 36px 30px 36px; } .globals .flat { padding: 0 6px; font-size: 14px; font-stretch: 76%; } }
+  @media (max-width: 860px) and (orientation: portrait) { .app.deck .globals { display: none; } .app.deck .clip { flex-basis: 0; } .app.deck .title { flex-wrap: nowrap; } }
+  @media (max-width: 860px) and (max-height: 700px) and (orientation: portrait) {
+    .deck.pads { grid-template-rows: minmax(0, 1fr) 84px; } .pads .mix { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 36px; } .stop { height: 40px; } .tones, .hits { gap: 5px; } .pads .tones .grid :global(button) { min-height: 0; } .deck.drums { grid-template-rows: 84px minmax(0, 1fr); } .drums .picks > :global(.k) { height: 44px; }
   }
   @media (max-height: 520px) and (orientation: landscape) {
     .app { grid-template-columns: 92px minmax(0, 1fr) auto auto; grid-template-areas: 'slab slab slab slab' 'tap tap tap tap' 'tabs main live bend' 'pads pads pads pads' 'kbd kbd kbd kbd'; grid-template-rows: auto auto minmax(0, 1fr) auto 20dvh; }
-    .app:not(.over):is([data-tab='pads'], [data-tab='drums'], [data-tab='arp']) .live { display: none; } .live { width: 176px; grid-template-rows: minmax(0, 1fr) auto; gap: 5px; padding: 6px; border: 0; border-left: 1px solid var(--line); } .slabs { grid-row: 1; gap: 4px; } .sw { grid-row: 2; grid-template-columns: 1fr 1fr; gap: 3px; } .sw button { min-height: 34px; font-size: 14px; } .mutes { display: none; } .live :global(.s) { font-size: 12px; font-stretch: 72%; gap: 3px; } .live :global(.s b) { font-size: 14px; } .live :global(.s u) { height: 8px; }
+    [data-tab='arp']:not(.over) .live { display: none; } .live { width: 176px; grid-template-rows: minmax(0, 1fr) auto; gap: 5px; padding: 6px; border: 0; border-left: 1px solid var(--line); } .slabs { grid-row: 1; gap: 4px; } .sw { grid-row: 2; grid-template-columns: repeat(3, 1fr); gap: 3px; } .rec { grid-column: span 2; } .swap { grid-column: auto; } .swap span { display: none; } .sw button { min-height: 34px; font-size: 14px; } .mutes { display: none; } .live :global(.s) { font-size: 12px; font-stretch: 72%; gap: 3px; } .live :global(.s b) { font-size: 14px; } .live :global(.s u) { height: 8px; }
+    .app.deck { grid-template-columns: 92px minmax(0, 1fr); grid-template-areas: 'slab slab' 'tap tap' 'tabs main'; grid-template-rows: auto auto minmax(0, 1fr); }
+    section.deck.deck { grid-template-columns: minmax(0, var(--l)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 8px; padding: 6px; } .deck.pads { --l: 1.5fr; --kc: 3; } .deck.drums { --l: .5fr; --kc: 4; } .tones, .hits { gap: 5px; grid-template-rows: auto minmax(0, 1fr) auto auto !important; } .deck .tones .picks, .deck .hits .picks { display: grid; } .deck .drums .stop, .deck .stop { display: grid; height: 36px; } .deck .tones .grid { --cols: 3; } .deck .grid :global(button) { min-height: 0; }
+    .drums .hits .picks { grid-template-columns: 1.3fr 1fr .8fr; } .drums .tones .picks { grid-template-columns: 1fr; } .drums .picks > :global(.k) { grid-column: auto; } .vols { display: block; } .tgl { font-size: 14px; } .drums .mix { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 5px 10px; min-height: 0; } .drums.mixing .hits .grid { display: none; } .drums.mixing .hits { grid-template-rows: auto minmax(0, 1fr) !important; } .drums.mixing .mix { display: grid; } .pads .mix { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 34px; gap: 8px; }
+    .intro { padding: 6px 14px 0; font-size: 14.5px; line-height: 1.2; } .lay { height: 100%; }
     .nav { order: -1; } .nav .flat { width: 42px; height: 42px; min-height: 42px; } .chord { height: 40px; min-width: 62px; font-size: 21px; padding: 0 10px; } .fav { width: 38px; height: 38px; } .up { display: none; } .vu { height: 5px; } .side { overflow: auto; } .tr { display: block !important; } .row { min-height: 48px; } .setbar { padding: 6px 10px; } .setbar p { font-size: 15px; flex-basis: 160px; }
     .slab { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: max(4px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 9px max(14px, env(safe-area-inset-left)); } .title { order: -1; flex-wrap: nowrap; gap: 10px; } .globals { display: none; } h1 { font-size: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .clip { flex-basis: 0; }
     .bar { flex-wrap: nowrap; gap: 14px; } .brand { display: none; } .status, .lat, .load, .bar [role='alert'] { order: 0; margin: 0; max-width: 18vw; } .panic, .bar .flat { height: 42px; min-height: 42px; }
     .tabs { grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: 1fr; border: 0; border-right: 1px solid var(--line); } .tabs button { min-height: 0; }
-    .presets { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); grid-template-rows: 40px; grid-auto-rows: minmax(58px, auto); } .chain { grid-template-columns: repeat(5, 1fr); } .chain button { min-height: 36px; font-size: 13.5px; gap: 6px; } .fams button { padding: 0 11px; font-size: 14px; } .tabs::before { width: 100%; height: calc(100% / 6); transform: translateY(calc(var(--i) * 100%)); } .tabs.away::before { transform: translateY(calc(var(--i) * 100%)) scaleX(0); } .mark { width: 28px; } .pre small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .layers { --fader-min: 0px; height: 100%; padding: 8px 0; } .layers > :global(.ly) { flex-basis: 480px; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .layers :global(.ly header) { flex-wrap: wrap; align-content: start; } .layers :global(.nm) { flex: 1 0 calc(100% - 72px); } .layers :global(.ctl) { overflow: auto; }
-    .rack > :global(.p) { flex: 0 1 auto; max-width: 100%; } .fx { padding: 6px 8px; } .padpage.drumpage { grid-template-columns: minmax(0, 1fr) 236px; } .drumpage :global(.seg button) { padding: 0 8px; } .drumpage .tg small, .drumpage.ok .padctl p { display: none; } .fx :global(header), .fx :global(header button) { min-height: 34px; } .fx :global(.seg button) { min-height: 38px; } .padbar { height: 44px; } .padbar :global(.pads) { min-width: 0; } .padbar :global(button) { min-height: 0; font-size: 19px; } .padpage { grid-template-columns: minmax(0, 1fr) 330px; padding: 8px; height: 100%; min-height: 0; } .padpage .grid { --cols: 6; min-height: 0; } .padctl { gap: 6px; overflow: auto; } .arp { grid-template-columns: minmax(0, 1fr) 210px; padding: 8px; } .arp .row { grid-template-columns: 84px minmax(0, 1fr); }
+    .presets { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); grid-template-rows: 40px; grid-auto-rows: minmax(58px, auto); } .chain { grid-template-columns: repeat(6, 1fr); } .chain button { min-height: 36px; font-size: 13.5px; gap: 6px; } .fams button { padding: 0 11px; font-size: 14px; } .tabs::before { width: 100%; height: calc(100% / 6); transform: translateY(calc(var(--i) * 100%)); } .tabs.away::before { transform: translateY(calc(var(--i) * 100%)) scaleX(0); } .mark { width: 28px; } .pre small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .layers { --fader-min: 0px; height: 100%; padding: 8px 0; } .layers > :global(.ly) { flex-basis: 480px; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .layers :global(.ly header) { flex-wrap: wrap; align-content: start; } .layers :global(.nm) { flex: 1 0 calc(100% - 72px); } .layers :global(.ctl) { overflow: auto; }
+    .rack > :global(.p) { flex: 0 1 auto; max-width: 100%; } .fx { padding: 6px 8px; } .fx :global(header), .fx :global(header button) { min-height: 34px; } .fx :global(.seg button) { min-height: 38px; } .padbar { height: 44px; } .padbar :global(.pads) { min-width: 0; } .padbar :global(button) { min-height: 0; font-size: 19px; } .arp { grid-template-columns: minmax(0, 1fr) 210px; padding: 8px; } .arp .row { grid-template-columns: 84px minmax(0, 1fr); }
   }
 </style>

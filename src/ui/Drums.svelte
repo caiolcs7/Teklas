@@ -1,10 +1,13 @@
+<script module lang="ts">
+  /** peles, madeira e palmas, pratos e efeitos: três cores, para achar sem ler */
+  export const HUE = ['#e3a83b', '#edf1ec', '#f26a66', '#f3b6ae', '#e3a83b', '#e3a83b', '#e3a83b', '#a7ccd6', '#a7ccd6', '#a7ccd6', '#a7ccd6', '#8fc9ae'];
+</script>
+
 <script lang="ts">
   /** Bateria na tela: 12 peças. Tocar mais embaixo na peça soa mais forte. */
   import { INSTRUMENTS } from '../core/instruments';
   let { kit, flash, onhit }: { kit: string; flash: { pad: number; v: number; n: number }; onhit: (pad: number, vel: number) => void } = $props();
   const KEYS = ['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F', 'Z', 'X', 'C', 'V'], NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  /** peles, madeira e palmas, pratos e efeitos: três cores, para achar sem ler */
-  const HUE = ['#e3a83b', '#edf1ec', '#f26a66', '#f3b6ae', '#e3a83b', '#e3a83b', '#e3a83b', '#a7ccd6', '#a7ccd6', '#a7ccd6', '#a7ccd6', '#8fc9ae'];
   const names = $derived(INSTRUMENTS[kit]?.kit?.pads ?? []);
   const els: HTMLElement[] = $state([]);
   // a batida acende na força do toque e apaga sozinha
@@ -19,11 +22,11 @@
 </div>
 
 <style>
-  .kit { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(62px, 1fr); gap: 4px; height: 100%; }
+  .kit { display: grid; grid-template-columns: repeat(var(--kc, 4), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 4px; height: 100%; }
   button { position: relative; overflow: hidden; border: 0; border-radius: 3px; background: var(--key); padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; touch-action: none; user-select: none; -webkit-user-select: none; }
-  button::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--h); }
+  button::before { content: ''; position: absolute; inset: 0; background: var(--h); opacity: .3; } button::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--h); }
   u { position: absolute; inset: 0; background: var(--h); opacity: 0; } b, small { position: relative; } b { font: 700 19px/1.05 var(--f); font-stretch: 82%; }
-  button:active b { transform: translateY(1px); } small { color: var(--mut); font-size: 13.5px; font-weight: 600; display: flex; gap: 10px; padding-bottom: 3px; } span { opacity: .7; }
+  button:active b { transform: translateY(1px); } small { color: #c9d4d1; font-size: 13.5px; font-weight: 600; display: flex; gap: 10px; padding-bottom: 3px; } span { opacity: .7; }
   @media (pointer: coarse) { span { display: none; } }
-  @media (max-height: 520px) { .kit { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); } button { padding: 6px 9px; } b { font-size: 16px; } }
+  @media (max-height: 520px) { button { padding: 6px 9px; } b { font-size: 16px; } }
 </style>

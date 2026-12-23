@@ -64,6 +64,10 @@ describe('bateria', () => {
   it('peça tocada na tela soa na afinação original e termina', () => {
     const e = drum(); e.message({ t: 'hit', pad: 5, vel: 110 }); run(e, 4); const x = run(e, 30); expect(rms(x)).toBeGreaterThan(0.01); expect(Math.abs(cents(x, 700))).toBeLessThan(5); run(e, 80); expect(rms(run(e, 10))).toBeLessThan(1e-4);
   });
+  it('o volume de cada peça vale só para ela', () => {
+    const peak = (pad: number, levels?: number[]) => { const e = drum(); e.message({ t: 'drums', inst: 'bateria-louvor', vol: 0.8, fx: { ...defaultFx(), reverb: 0, delay: 0 }, keys: false, levels }); run(e, 20); e.message({ t: 'hit', pad, vel: 110 }); run(e, 4); return rms(run(e, 30)); };
+    const lv = Array(12).fill(1); lv[5] = 0.25; expect(peak(5, lv) / peak(5)).toBeCloseTo(0.25, 1); expect(peak(4, lv) / peak(4)).toBeCloseTo(1, 1);
+  });
   it('prato fechado abafa o aberto', () => { const e = drum(); e.message({ t: 'hit', pad: 8, vel: 110 }); run(e, 40); e.message({ t: 'hit', pad: 7, vel: 60 }); run(e, 400); expect(rms(run(e, 20))).toBeLessThan(1e-3); });
   it('oitava grave toca a bateria e o resto segue no preset', () => { const e = drum(true); midi(e, 0x90, 38, 110); run(e, 4); expect(Math.abs(cents(run(e, 30), 400))).toBeLessThan(5); run(e, 80); midi(e, 0x90, 72, 100); run(e, 20); expect(Math.abs(cents(run(e, 40), 523.25))).toBeLessThan(5); });
   it('pânico cala a bateria', () => { const e = drum(); e.message({ t: 'hit', pad: 8, vel: 110 }); run(e, 20); e.message({ t: 'panic' }); run(e, 40); expect(rms(run(e, 10))).toBe(0); });

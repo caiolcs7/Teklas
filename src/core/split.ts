@@ -1,4 +1,4 @@
-import { defaultLayer, LAYER_COLORS } from './preset';
+import { defaultFx, defaultLayer, LAYER_COLORS } from './preset';
 import type { Preset } from './types';
 
 const LOW = 36, HIGH = 96;
@@ -28,6 +28,15 @@ export function addSplit(p: Preset, note: number): Preset {
     q.layers.push(layer);
   }
   if (layer) layer.zoneId = id;
+  return q;
+}
+
+/** contrabaixo na mão esquerda (abaixo do dó central) e o som atual na direita */
+export function bassLeft(p: Preset): Preset {
+  const q: Preset = structuredClone(p); if (q.zones.length || q.layers.length > 3) return q;
+  const l = defaultLayer(Math.max(...q.layers.map((x) => x.id)) + 1), f = defaultFx();
+  q.zones = [{ id: 0, low: LOW, high: 59, color: LAYER_COLORS[0] }, { id: 1, low: 60, high: HIGH, color: LAYER_COLORS[1] }];
+  q.layers = [...q.layers.map((x) => ({ ...x, zoneId: 1 })), { ...l, instrument: 'baixo', volume: 0.8, octave: -1, zoneId: 0, fx: { ...f, comp: { ...f.comp, on: true, amount: 0.6 }, reverb: 0 } }];
   return q;
 }
 

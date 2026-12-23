@@ -187,18 +187,18 @@ const level = (page: Page) => page.evaluate(() => { const b = new Float32Array(8
 test('bateria: tocar na tela, trocar de kit e usar a oitava grave do teclado', async ({ page }) => {
   await fakeMidi(page); await meter(page); await ready(page);
   await tab(page, 'Drums');
-  await expect(page.getByText('Toque mais embaixo')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.hits.ok')).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: /^Kick/ }).click();
   await expect.poll(() => level(page), { timeout: 5_000 }).toBeGreaterThan(0.05);
-  await page.getByRole('button', { name: 'Electronic', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Kit de bateria' }).selectOption({ label: 'Electronic' });
   await expect(page.getByRole('button', { name: /^Sub drop/ })).toBeVisible();
-  await expect(page.getByText('Toque mais embaixo')).toBeVisible({ timeout: 20_000 });
-  await page.getByText('Tocar nas teclas').click();
+  await expect(page.locator('.hits.ok')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Tocar nas teclas' }).click();
   await page.waitForTimeout(6000); expect(await level(page)).toBeLessThan(0.02);
   await send(page, 0x90, 36, 120);
   await expect.poll(() => level(page), { timeout: 5_000 }).toBeGreaterThan(0.05);
   await page.reload(); await tab(page, 'Drums');
-  await expect(page.getByRole('checkbox')).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Tocar nas teclas' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('fita de bend aparece no solo e volta ao centro ao soltar; no piano some', async ({ page }) => {

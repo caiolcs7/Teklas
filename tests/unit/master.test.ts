@@ -56,6 +56,10 @@ describe('Master', () => {
     const x = m({ delay: { time: '1/16', feedback: 0, tone: 0.5, mix: 0 } }); const a = Z(); a[0] = 0.5; x.process(a, Z()); expect(x.asleep).toBe(false); for (let b = 0; b < 375 * 20; b++) x.process(Z(), Z()); expect(x.asleep).toBe(true);
     const l = Z(); l[0] = 0.5; x.process(l, Z()); expect(Math.abs(l[0])).toBeGreaterThan(0.3);
   });
+  it('chave desligada: nem repetição de delay nem cauda de reverb', () => {
+    const tail = (on: boolean) => { const x = m({ delay: { time: '1/16', feedback: 0.5, tone: 0.5, mix: 1, on }, reverb: { ...R0, mix: 1, on } }); let s = 0; for (let b = 0; b < 400; b++) { const l = Z(), r = Z(); if (!b) l[0] = r[0] = x.revL[0] = x.revR[0] = x.echL[0] = x.echR[0] = 0.5; else { x.revL.fill(0); x.revR.fill(0); x.echL.fill(0); x.echR.fill(0); } x.process(l, r); if (b > 20) for (const v of l) s += v * v; } return s; };
+    expect(tail(true)).toBeGreaterThan(1e-5); expect(tail(false)).toBeLessThan(1e-9);
+  });
   it('trocar o ambiente deixa a cauda anterior terminar', () => {
     const x = m({ reverb: { ...R0, type: 'cathedral', decay: 0.5, mix: 1 } }); for (let b = 0; b < 200; b++) { const l = Z().fill(0), r = Z(); for (let i = 0; i < 128; i++) x.revL[i] = x.revR[i] = l[i] = r[i] = 0.2 * Math.sin((b * 128 + i) / 11); x.process(l, r); }
     x.revL.fill(0); x.revR.fill(0); const e = () => { let s = 0; for (let b = 0; b < 20; b++) { const l = Z(); l[0] = 1e-5; x.process(l, Z()); for (const v of l) s += v * v; } return s; }; const before = e(); x.set(cfg({ reverb: { ...R0, type: 'room', decay: 0, mix: 1 } })); expect(e()).toBeGreaterThan(before * 0.2);

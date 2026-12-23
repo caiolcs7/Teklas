@@ -42,8 +42,8 @@ export type LayerFx = {
 };
 /** Ajustes do sintetizador sobre a receita: cutoff/reso -1..1; attack em s; o resto 0..1 */
 export type SynthCfg = { cutoff: number; reso: number; attack: number; release: number; glide: number; vibrato: number };
-export type ReverbCfg = { type: SpaceType; decay: number; predelay: number; damp: number; lowcut: number; mix: number };
-export type DelayCfg = { time: DelayTime; feedback: number; tone: number; mix: number };
+export type ReverbCfg = { type: SpaceType; decay: number; predelay: number; damp: number; lowcut: number; mix: number; /** chave do efeito no preset */ on?: boolean };
+export type DelayCfg = { time: DelayTime; feedback: number; tone: number; mix: number; on?: boolean };
 export type ArpMode = 'up' | 'down' | 'updown' | 'random' | 'order' | 'chord';
 export type ArpCfg = { on: boolean; mode: ArpMode; rate: Beat; octaves: number; gate: number; swing: number; hold: boolean };
 
@@ -65,6 +65,8 @@ export type Preset = {
   tone: number;
   /** bend sem roda: teclas graves como comando, e/ou o pedal de sustain */
   bend: { keys: boolean; pedal: boolean };
+  /** os quatro controles do painel ao vivo (core/panel.ts) */
+  panel?: string[];
 };
 
 export type MidiEvent =

@@ -108,3 +108,32 @@ test('backup: exportar, apagar tudo e importar traz os presets e o repertório d
   await page.getByRole('button', { name: 'Ajustes' }).click(); await page.locator('input[type=file]').setInputFiles(path);
   await page.getByRole('button', { name: 'Favoritos', exact: true }).click(); await expect(page.locator('.pre')).toContainText('Minha oração');
 });
+
+test('trocar um controle do painel: fica só naquele preset e volta ao recarregar', async ({ page }) => {
+  await ready(page);
+  const live = page.getByRole('region', { name: 'Ao vivo' });
+  await live.getByRole('button', { name: 'Trocar controles' }).click();
+  await page.getByRole('button', { name: /^2º controle/ }).click(); await page.getByRole('button', { name: /^Tremolo/ }).click(); await page.getByRole('button', { name: 'Pronto' }).click();
+  const t = live.getByRole('slider', { name: 'TREMOLO' }); await expect(t).toHaveAttribute('aria-valuenow', '0'); await expect(live.getByRole('slider', { name: 'REVERB' })).toHaveCount(0);
+  await t.focus(); for (let i = 0; i < 5; i++) await page.keyboard.press('PageUp');
+  await page.locator('.tabs').getByRole('button', { name: 'Effects' }).click(); await expect(page.getByRole('button', { name: 'Tremolo: desligar' })).toBeVisible();
+  await page.waitForTimeout(600); await page.reload(); await expect(live.getByRole('slider', { name: 'TREMOLO' })).toHaveAttribute('aria-valuetext', '50');
+  await page.getByRole('button', { name: 'Próximo preset' }).click(); await expect(live.getByRole('slider', { name: 'REVERB' })).toBeVisible({ timeout: 15_000 });
+});
+
+test('Delay e Reverb ligam e desligam na aba Effects', async ({ page }) => {
+  await ready(page); await page.locator('.tabs').getByRole('button', { name: 'Effects' }).click();
+  await page.getByRole('button', { name: 'Reverb: desligar' }).click(); await expect(page.getByRole('region', { name: 'Ao vivo' }).getByRole('slider', { name: 'REVERB' })).toHaveAttribute('aria-valuenow', '0');
+  await page.getByRole('button', { name: 'Ligar o Reverb' }).click(); await expect(page.getByRole('button', { name: 'Reverb: desligar' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delay: ligar' }).click(); await page.getByRole('button', { name: 'Desligar o Delay' }).click(); await expect(page.getByRole('button', { name: 'Delay: ligar' })).toBeVisible();
+});
+
+for (const [w, h] of [[1366, 768], [844, 390], [390, 844], [360, 640]]) test(`Pads e Drums em ${w}x${h}: sem teclado na tela e tudo ao alcance do dedo`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h }); await ready(page);
+  for (const t of ['Pads', 'Drums']) {
+    await page.locator('.tabs').getByRole('button', { name: t, exact: true }).click(); await expect(page.getByTestId('keyboard')).toHaveCount(0); await expect(page.getByRole('region', { name: 'Ao vivo' })).toHaveCount(0);
+    const all = page.getByRole('button', { name: /^Pad em/ }).or(page.locator('.kit button')); await expect(all).toHaveCount(24);
+    for (const b of await all.all()) { const r = (await b.boundingBox())!; expect(r.height).toBeGreaterThan(30); expect(r.width).toBeGreaterThan(44); expect(r.y + r.height).toBeLessThanOrEqual(h); expect(r.x + r.width).toBeLessThanOrEqual(w); }
+  }
+  await page.locator('.tabs').getByRole('button', { name: 'Presets' }).click(); await expect(page.getByTestId('keyboard')).toBeVisible();
+});

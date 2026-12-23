@@ -28,7 +28,7 @@ export class Master {
     // ambiente novo: o anterior termina de soar por baixo, sem corte
     if (c.reverb.type !== this.rev.type) { if (!this.asleep) { this.old = this.rev; this.oldN = this.sr * 6; } this.rev = new Reverb(this.sr, c.reverb.type); }
     this.last = c.reverb; this.tl.set(c.tone * -4, snap); this.th.set(c.tone * 6, snap); this.rev.set(c.reverb); this.echo.set(delaySecs(c.delay.time, c.bpm), c.delay.feedback * 0.9, c.delay.tone);
-    this.wetT = c.reverb.mix ** 1.3 * 1.25; this.ewT = c.delay.mix; this.compT = c.comp;
+    this.wetT = c.reverb.on === false ? 0 : c.reverb.mix ** 1.3 * 1.25; this.ewT = c.delay.on === false ? 0 : c.delay.mix; this.compT = c.comp;
     if (snap) { this.wet = this.wetT; this.ew = this.ewT; this.comp = this.compT; }
   }
   freeze(on: boolean, fade = 1.2): void {

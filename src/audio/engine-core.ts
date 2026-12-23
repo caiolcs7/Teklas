@@ -29,7 +29,7 @@ export type EngineMsg =
   /** pad contínuo: id do som (null = parar), volume, efeitos e tempo de troca em s */
   | { t: 'drone'; id: string | null; vol: number; fx: LayerFx; fade: number; prof?: Eq }
   /** bateria: kit, volume, efeitos e se a oitava mais grave do teclado toca as peças */
-  | { t: 'drums'; inst: string; vol: number; fx: LayerFx; keys: boolean }
+  | { t: 'drums'; inst: string; vol: number; fx: LayerFx; keys: boolean; /** volume de cada peça */ levels?: number[] }
   | { t: 'hit'; pad: number; vel: number }
   | { t: 'lite'; on: boolean }
   /** segura a cauda do reverb como um pad sem fim */
@@ -102,7 +102,7 @@ export class EngineCore {
   private monos = new Map<string, Strip>();
   private uid = 0;
   private droneStrip: Strip | null = null; private droneId: string | null = null; private droneWait = false; private droneFade = 3; private drones: SamplerVoice[] = [];
-  private hits: SamplerVoice[] = []; private drumStrip: Strip | null = null; private drumKeys = false; private turn = 0;
+  private hits: SamplerVoice[] = []; private drumStrip: Strip | null = null; private drumKeys = false; private drumLv: number[] = []; private turn = 0;
   private bendNow = 0; private bendPrev = 0; private bendFrom = 0; private bendTo = 0; private bendP = 1; private bendStep = 1; private bendKeys: { note: number; semi: number; secs: number }[] = []; private vibKeys = new Set<number>(); private vibWheel = 0; private vibAmt = 0; private vibPh = 0; private bendOut = 0; private bendPedal = false;
   private band = false; private frames = 0; private strumAt = -1e9; private strumN = 0;
   notesVersion = 0;
@@ -136,7 +136,7 @@ export class EngineCore {
       case 'lite': Va.lite = m.on; break;
       case 'mono': this.master.mono = m.on; break;
       case 'drone': this.setDrone(m.id, m.vol, m.fx, m.fade, m.prof); break;
-      case 'drums': this.setDrums(m.inst, m.vol, m.fx, m.keys); break;
+      case 'drums': this.drumLv = m.levels ?? []; this.setDrums(m.inst, m.vol, m.fx, m.keys); break;
       case 'hit': if (this.drumStrip) this.hit(this.drumStrip, m.pad, m.vel); break;
       case 'freeze': this.master.freeze(m.on); break;
       case 'band': this.band = m.on; if (this.preset) this.setPreset(this.preset); break;
@@ -265,7 +265,7 @@ export class EngineCore {
     const set = this.samples.get(strip.inst), def = INSTRUMENTS[strip.inst]; if (!set?.length || !def?.kit) return; const [shut, open] = def.kit.hat;
     if (pad === shut) for (const v of this.hits) if (v.active && v.strip === strip && v.layerId === open) v.release(0.09);
     let k = this.hits.findIndex((v) => !v.active); if (k < 0) { k = 0; for (let i = 1; i < HITS; i++) if (this.hits[i].level < this.hits[k].level) k = i; const f = this.takeFade(this.hits[k]); if (f) this.hits[k] = f; }
-    const v = this.hits[k], s = pickSample(set, 36 + pad, vel, ++this.turn); v.start(s, s.root, stageVelGain(vel, def.dyn), strip.unity, this.sampleRate); v.strip = strip; v.inst = strip.inst; v.layerId = pad;
+    const v = this.hits[k], s = pickSample(set, 36 + pad, vel, ++this.turn); v.start(s, s.root, stageVelGain(vel, def.dyn) * (strip === this.drumStrip ? this.drumLv[pad] ?? 1 : 1), strip.unity, this.sampleRate); v.strip = strip; v.inst = strip.inst; v.layerId = pad;
   }
 
   private sustain(on: boolean): void {

@@ -1,4 +1,5 @@
 import { INSTRUMENTS } from './instruments';
+import { fixPanel } from './panel';
 import type { ArpMode, Beat, DelayTime, Layer, LayerFx, Preset, SpaceType, SynthCfg, VelocityCurve, Zone } from './types';
 
 export const LAYER_COLORS = ['#e3242f', '#e3a83b', '#a7ccd6', '#f3b6ae'];
@@ -26,7 +27,7 @@ export function defaultPreset(): Preset {
   return {
     schema: 1, id: 'default', name: 'Piano de palco', layers: [defaultLayer(0)],
     zones: [], globalTranspose: 0, velocityCurve: 'normal', masterVolume: 0.9,
-    reverb: { type: 'hall', decay: 0.45, predelay: 0.1, damp: 0.45, lowcut: 0.4, mix: 0.6 }, delay: { time: '1/8.', feedback: 0.35, tone: 0.5, mix: 0.6 },
+    reverb: { type: 'hall', decay: 0.45, predelay: 0.1, damp: 0.45, lowcut: 0.4, mix: 0.6, on: true }, delay: { time: '1/8.', feedback: 0.35, tone: 0.5, mix: 0.6, on: true },
     arp: { on: false, mode: 'up', rate: '1/16', octaves: 2, gate: 0.6, swing: 0, hold: false }, bpm: 72, comp: 0.4, tone: 0, bend: { keys: false, pedal: false },
   };
 }
@@ -84,7 +85,7 @@ export function validatePreset(x: unknown): Preset {
       fx: (() => { const f = fx(l.fx); return f.pump.rate in BEATS ? f : { ...f, pump: { ...f.pump, rate: '1/4' as Beat } }; })(), synth: merge(defaultSynth(), l.synth, 0, 1, { cutoff: [-1, 1], reso: [-1, 1], attack: [0, 3] }), arp: l.arp !== false,
     };
   });
-  return {
+  const out: Preset = {
     schema: 1,
     id: typeof o.id === 'string' ? o.id : 'default',
     name: typeof o.name === 'string' ? o.name : 'Sem nome',
@@ -97,4 +98,5 @@ export function validatePreset(x: unknown): Preset {
     arp: (() => { const a = pickOf(pickOf(merge(d.arp, o.arp, 0, 1, { octaves: [1, 4] }), 'mode', ARPS, 'up'), 'rate', Object.keys(BEATS) as Beat[], '1/16'); return { ...a, octaves: Math.round(a.octaves) }; })(),
     bpm: Math.round(clamp(o.bpm, 40, 220, d.bpm)), comp: clamp(o.comp, 0, 1, d.comp), tone: clamp(o.tone, -1, 1, 0), bend: merge(d.bend, o.bend),
   };
+  return { ...out, panel: fixPanel(out, o.panel) };
 }

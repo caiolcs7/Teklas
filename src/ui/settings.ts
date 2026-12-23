@@ -32,6 +32,6 @@ export const PAD_SOUNDS: [string, string][] = [['warm', 'Warm'], ['shimmer', 'Sh
 export function loadPads(): PadCfg { const d: PadCfg = { sound: 'warm', vol: 0.65, tone: 0, reverb: 0.2, fade: 3, use: 'full' }; try { return { ...d, ...JSON.parse(localStorage.getItem('teklas:pads') ?? '{}') }; } catch { return d; } }
 export function savePads(p: PadCfg): void { try { localStorage.setItem('teklas:pads', JSON.stringify(p)); } catch { /* sem armazenamento */ } }
 
-export type DrumCfg = { kit: string; vol: number; reverb: number; keys: boolean };
-export function loadDrums(): DrumCfg { const d: DrumCfg = { kit: 'bateria-louvor', vol: 0.8, reverb: 0.15, keys: false }; try { return { ...d, ...JSON.parse(localStorage.getItem('teklas:drums') ?? '{}') }; } catch { return d; } }
+export type DrumCfg = { kit: string; vol: number; reverb: number; keys: boolean; /** volume de cada peça, por kit */ levels: Record<string, number[]> };
+export function loadDrums(): DrumCfg { const d: DrumCfg = { kit: 'bateria-louvor', vol: 0.8, reverb: 0.15, keys: false, levels: {} }; try { return { ...d, ...JSON.parse(localStorage.getItem('teklas:drums') ?? '{}') }; } catch { return d; } }
 export function saveDrums(p: DrumCfg): void { try { localStorage.setItem('teklas:drums', JSON.stringify(p)); } catch { /* sem armazenamento */ } }

@@ -87,7 +87,7 @@ export class AudioEngine {
   gain(layerId: number, vol: number, pan: number): void { this.node.port.postMessage({ t: 'gain', layerId, vol, pan }); }
   forget(instrument: string, id: string): void { this.node.port.postMessage({ t: 'forget', instrument, id }); }
   drone(id: string | null, vol: number, fx: LayerFx, fade: number, prof?: Eq): void { this.node.port.postMessage({ t: 'drone', id, vol, fx, fade, prof }); }
-  drums(inst: string, vol: number, fx: LayerFx, keys: boolean): void { this.node.port.postMessage({ t: 'drums', inst, vol, fx, keys }); }
+  drums(inst: string, vol: number, fx: LayerFx, keys: boolean, levels: number[]): void { this.node.port.postMessage({ t: 'drums', inst, vol, fx, keys, levels }); }
   hit(pad: number, vel: number): void { this.node.port.postMessage({ t: 'hit', pad, vel }); }
   setMono(on: boolean): void { this.node.port.postMessage({ t: 'mono', on }); }
   freeze(on: boolean): void { this.node.port.postMessage({ t: 'freeze', on }); }
