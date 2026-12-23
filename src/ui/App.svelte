@@ -184,11 +184,14 @@
     void when(isBlank(to) ? [] : instOf(to), 'criar', () => { if (!making) return; build(() => { making!.edit = d.edit; draftName = d.p.name; toFav = favs.includes(d.edit); toSet = false; load(to); past = []; step_ = STEPS.some(([k]) => k === d.step) ? (d.step as Step) : 'pick'; }); keepDraft(); });
   }
   function goStep(k: Step) { if (empty && k !== 'pick') return; stopDemo(); build(() => { dir = STEPS.findIndex((s) => s[0] === k) >= at_ ? 1 : -1; step_ = k; config = false; picking = null; }); keepDraft(); }
-  /** toque num timbre: carrega se preciso, entra na soma e mostra como ficou */
-  async function sound(id: string) {
-    if (fetching.includes(id)) return; const has = !empty && preset.layers.some((l) => l.instrument === id);
-    if (!has && lib && !lib.isReady([id])) { fetching = [...fetching, id]; try { await lib.ensure([id]); } catch (e) { loadError = e instanceof Error ? e.message : String(e); return; } finally { fetching = fetching.filter((x) => x !== id); } }
-    if (!making || step_ === 'start') return; commit(toggleSound(snap(), id)); if (!has && !midi.connected) demo();
+  /** toque num timbre: carrega se preciso e entra na soma na ordem dos toques, não na ordem em que cada um baixou */
+  let queue: Promise<void> = Promise.resolve();
+  function sound(id: string) {
+    if (!making || fetching.includes(id)) return; const run = making, has = !empty && preset.layers.some((l) => l.instrument === id);
+    const go = () => { if (making !== run || step_ === 'start') return; const s = snap(); if (!has && !isBlank(s) && s.layers.length > 3) return; commit(toggleSound(s, id)); if (!has && !midi.connected) demo(); };
+    if (has || !lib || (!fetching.length && lib.isReady([id]))) { go(); return; }
+    fetching = [...fetching, id]; const got = lib.ensure([id]); got.catch(() => {}); // o erro é tratado na vez dele
+    queue = queue.then(() => got).then(go).catch((e) => { loadError = e instanceof Error ? e.message : String(e); }).finally(() => { fetching = fetching.filter((x) => x !== id); });
   }
   function undo() { const p = past.at(-1); if (!p) return; const rest = past.slice(0, -1); void when(isBlank(p) ? [] : instOf(p), 'desfazer', () => { const s = sel; load(p); sel = Math.min(s, p.layers.length - 1); past = rest; if (empty) step_ = 'pick'; keepDraft(); }); }
   function leaveCreator() { if (!making) return; const p = byId(making.back) ?? presets[0]; keepDraft(); stopDemo(); void when(instOf(p), 'sair', () => build(() => { making = null; load(structuredClone($state.snapshot(p)) as Preset); past = []; })); }

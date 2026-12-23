@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakeMidi, send } from './browser-midi';
 
-const ready = async (page: Page) => { await fakeMidi(page); await page.goto('/'); await expect(page.getByTestId('midi-status')).toBeVisible(); if (await page.getByTestId('tap').isVisible()) await page.getByTestId('tap').click(); await expect(page.getByTestId('progress')).toBeHidden({ timeout: 60_000 }); };
+const ready = async (page: Page) => { await fakeMidi(page); await page.goto('/'); await expect(page.getByTestId('midi-status')).toBeVisible(); await page.mouse.click(4, 4); await expect(page.getByTestId('tap')).toBeHidden(); /* qualquer toque liga o som */ await expect(page.getByTestId('progress')).toBeHidden({ timeout: 60_000 }); };
 const step = (page: Page, s: string) => page.getByRole('navigation', { name: 'Passos' }).getByRole('button', { name: `Passo ${s}` });
 const sound = (page: Page, s: string) => page.getByRole('region', { name: 'Escolher os timbres' }).getByRole('button', { name: s, exact: true });
 const slots = (page: Page) => page.getByRole('group', { name: 'Sons deste preset' });
@@ -50,6 +50,12 @@ test('editar um preset seu muda ele mesmo; partir de um pronto não mexe no orig
   expect(((await saved(page, 'Synth Brass')) as unknown as { layers: unknown[] }).layers).toHaveLength(1);
   await page.getByRole('button', { name: 'Ajustes' }).click(); await page.getByRole('button', { name: 'Excluir o preset Abertura' }).click(); await page.getByRole('button', { name: 'Toque de novo para excluir Abertura' }).click();
   await expect(page.getByRole('button', { name: 'Meus', exact: true })).toHaveCount(0); await expect(page.getByRole('button', { name: /^Grand Live/ })).toBeVisible(); // volta para Todos
+});
+
+test('com o primeiro timbre ainda baixando, a ordem dos toques é a ordem dos sons', async ({ page }) => {
+  await page.route('**/samples/rhodes/**', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+  await ready(page); await start(page); await sound(page, 'Rhodes').click(); await sound(page, 'Analog Strings').click(); await sound(page, 'Synth Bass').click();
+  await expect(slots(page).getByRole('button')).toHaveCount(3, { timeout: 20_000 }); await expect(slots(page).getByRole('button').first()).toHaveAccessibleName('Tirar Rhodes'); await expect(slots(page).getByRole('button').last()).toHaveAccessibleName('Tirar Synth Bass');
 });
 
 test('todos os passos cabem na tela em seis tamanhos', async ({ page }) => {
