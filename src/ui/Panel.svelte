@@ -1,36 +1,34 @@
 <script lang="ts">
-  /** Escolha dos quatro controles do painel. Fica gravada no preset. */
-  import { assign, autoPanel, PARAM, PARAMS, paramName } from '../core/panel';
+  /** Lista de controles do painel. Cada um se arrasta até um fader do console; tocar põe no lugar escolhido. */
+  import { flip } from 'svelte/animate';
+  import { assign, autoPanel, PARAMS, paramName } from '../core/panel';
   import type { Preset } from '../core/types';
-  let { preset, panel, slot, show, onslot, onchange, ondone }: { preset: Preset; panel: string[]; slot: number; show: (id: string) => string; onslot: (i: number) => void; onchange: (panel: string[]) => void; ondone: () => void } = $props();
-  const GROUPS = ['Volumes', 'Ambiente', 'Timbre', 'Efeitos'];
-  const NTH = ['1º', '2º', '3º', '4º'];
+  import Icon from './Icon.svelte';
+  import { drag } from './drag';
+  let { preset, panel, slot, show, onchange, ondone }: { preset: Preset; panel: string[]; slot: number; show: (id: string) => string; onchange: (panel: string[], at: number) => void; ondone: () => void } = $props();
+  const GROUPS = ['Volumes', 'Ambiente', 'Efeitos', 'Timbre'];
 </script>
 
 <section class="tune" aria-label="Controles do painel">
   <header>
-    <p>Escolha o lugar e depois o controle que vai ficar nele. Vale só para o preset <b>{preset.name}</b>.</p>
-    <button type="button" onclick={() => onchange(autoPanel(preset))}>Voltar ao padrão</button><button type="button" class="go" onclick={ondone}>Pronto</button>
+    <div><h2>Monte o painel deste preset</h2><p>Arraste um controle até o fader que ele vai ocupar. Ou toque no fader e depois no controle.</p></div>
+    <button type="button" onclick={() => onchange(autoPanel(preset), 0)}>Voltar ao padrão</button><button type="button" class="go" onclick={ondone}>Pronto</button>
   </header>
-  <div class="slots" role="group" aria-label="Lugar no painel">
-    {#each panel as id, i (i)}<button type="button" aria-pressed={i === slot} style="--k:{PARAM[id].color}" onclick={() => onslot(i)}><small>{NTH[i]} controle</small><b>{PARAM[id].label}</b></button>{/each}
-  </div>
-  <div class="all">
-    {#each GROUPS as g (g)}
-      <div><h2>{g}</h2>{#each PARAMS.filter((x) => x.group === g && x.has(preset)) as x (x.id)}<button type="button" style="--k:{x.color}" aria-pressed={panel[slot] === x.id} class={{ used: panel.includes(x.id) }} onclick={() => onchange(assign(panel, slot, x.id))}><i></i><span>{paramName(x, preset)}</span><em>{show(x.id)}</em></button>{/each}</div>
-    {/each}
-  </div>
+  {#each GROUPS as g (g)}
+    <h3>{g}</h3>
+    <div class="chips">{#each PARAMS.filter((x) => x.group === g && x.has(preset)) as x (x.id)}
+      <button type="button" style="--k:{x.color}" aria-pressed={panel.includes(x.id)} animate:flip={{ duration: 200 }} {@attach drag(() => ({ id: x.id, group: 'slot', ondrop: (to) => onchange(assign(panel, +to, x.id), +to) }))} onclick={() => onchange(assign(panel, slot, x.id), slot)}><span class="grip" data-grip><Icon name="grip" /></span><b>{paramName(x, preset)}</b><em>{panel.includes(x.id) ? `${panel.indexOf(x.id) + 1}º` : show(x.id)}</em></button>{/each}</div>
+  {/each}
 </section>
 
 <style>
-  .tune { padding: 14px; display: grid; gap: 14px; align-content: start; } header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } p { margin: 0; flex: 1 1 260px; color: var(--mut); font-size: 17px; } p b { color: var(--ink); }
-  header button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 3px; background: var(--key); font-weight: 700; } .go { background: var(--ink) !important; color: var(--bg); } header button:active { background: var(--red) !important; color: #fff; }
-  .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; position: sticky; top: 0; z-index: 1; background: var(--bg); }
-  .slots button { position: relative; isolation: isolate; overflow: hidden; min-height: 66px; border: 0; background: var(--key); display: grid; align-content: center; gap: 3px; text-align: left; padding: 0 12px 6px; transition: color .16s; } .slots small { font-size: 13px; color: inherit; opacity: .8; } .slots b { font: 800 19px/1 var(--f); font-stretch: 80%; overflow: hidden; text-overflow: ellipsis; }
-  .slots button::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--k); transform: scaleY(.08); transform-origin: bottom; transition: transform .24s cubic-bezier(.2, .8, .2, 1); } .slots button[aria-pressed='true'] { color: #0f1b1c; } .slots button[aria-pressed='true']::before { transform: none; }
-  .all { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 12px; } .all > div { display: grid; gap: 3px; align-content: start; } h2 { margin: 0 0 4px; font: 700 18px/1.2 var(--f); }
-  .all button { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 46px; padding: 0 12px; border: 0; background: var(--key); text-align: left; font-weight: 600; font-size: 16px; line-height: 1.1; } .all i { width: 10px; height: 10px; background: var(--k); } em { font: 600 14px var(--f); font-stretch: 82%; font-variant-numeric: tabular-nums; color: var(--mut); }
-  .all .used { box-shadow: inset 0 0 0 2px var(--k); } .all button[aria-pressed='true'] { background: var(--k); color: #0f1b1c; } .all button[aria-pressed='true'] i { background: #0f1b1c; } .all button[aria-pressed='true'] em { color: #0f1b1c; }
-  @media (max-width: 860px) and (orientation: portrait) { .all { grid-template-columns: 1fr 1fr; gap: 14px 6px; } .all button { padding: 0 8px; font-size: 14.5px; gap: 7px; } .slots button { padding: 0 8px 6px; } .slots b { font-size: 15px; } .slots small { font-size: 12px; } }
-  @media (max-height: 520px) { .tune { padding: 8px; gap: 8px; } .slots button { min-height: 46px; } p { font-size: 15px; } header button { min-height: 40px; } }
+  .tune { padding: 4px 2px 10px; display: grid; gap: 10px; align-content: start; } header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 2px; } header div { flex: 1 1 300px; } h2 { font: 700 20px/1.2 var(--f); } p { color: var(--mut); font-size: 15.5px; }
+  header button { min-height: 46px; padding: 0 18px; border-radius: var(--r2); background: var(--key); font-weight: 650; } .go { background: var(--red) !important; } header button:active { transform: scale(.96); }
+  h3 { font: 650 15px var(--f); color: var(--mut); margin-top: 4px; }
+  .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: 8px; }
+  .chips button { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; min-height: 50px; padding: 0 14px 0 0; border-radius: var(--r2); text-align: left; background: color-mix(in srgb, var(--k) 13%, var(--solid)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 30%, transparent); touch-action: pan-y; cursor: grab; transition: transform .14s var(--ease), background .18s; } .chips button:active { transform: scale(.97); }
+  .grip { height: 50px; display: grid; place-items: center; color: var(--k); touch-action: none; } b { font: 600 15.5px/1.15 var(--f); font-stretch: 88%; } em { font: 600 14px var(--f); font-variant-numeric: tabular-nums; color: var(--mut); padding-left: 8px; }
+  .chips button[aria-pressed='true'] { background: var(--k); color: var(--dark); } .chips button[aria-pressed='true'] .grip, .chips button[aria-pressed='true'] em { color: var(--dark); } .chips button[aria-pressed='true'] em { font-weight: 800; }
+  @media (max-width: 1000px) and (orientation: portrait) { .chips { grid-template-columns: 1fr 1fr; } .chips button { padding-right: 10px; grid-template-columns: 38px minmax(0, 1fr) auto; } b { font-size: 14px; font-stretch: 80%; } em { font-size: 13px; padding-left: 4px; } }
+  @media (max-height: 520px) { .tune { gap: 6px; } h2 { font-size: 17px; } p { font-size: 13.5px; } header { flex-wrap: nowrap; } header div { flex: 1 1 0; } header button { min-height: 40px; padding: 0 12px; font-size: 14px; } .chips { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); } .chips button, .grip { min-height: 44px; height: auto; } b { font-size: 14px; } }
 </style>

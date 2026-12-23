@@ -10,7 +10,7 @@
     raf = 0; const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016;
     if (light && last && t - last < 30) { raf = requestAnimationFrame(frame); return; } // aparelho modesto: 30 quadros
     last = t; const c = live.getContext('2d'); if (!c) return;
-    c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.strokeStyle = '#0f1b1c'; c.lineCap = 'butt';
+    c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.strokeStyle = '#4d060d'; c.lineCap = 'butt';
     for (const [n, a0] of amp) {
       const a = a0 * Math.exp(-dt / (held.has(n) ? 2.6 : 0.22)); if (a < 0.02 && !held.has(n)) { amp.delete(n); continue; } amp.set(n, a);
       // corda grave: grossa, larga e lenta; aguda: fina e rápida
@@ -25,7 +25,7 @@
     const ro = new ResizeObserver(([e]) => {
       w = e.contentRect.width; h = e.contentRect.height; d = Math.min(light ? 1 : 2, devicePixelRatio || 1); for (const k of [still, live]) { k.width = Math.round(w * d); k.height = Math.round(h * d); }
       xs = new Map(keyRects(w, 10).map((r) => [r.note, r.x + r.w / 2])); const c = still.getContext('2d'); if (!c) return;
-      c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#cb1a26'; for (const [n, x] of xs) { const t = 1 + (1 - (n - 36) / 60) * 2; c.fillRect(x - t / 2, 0, t, h); }
+      c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#cf1c28'; for (const [n, x] of xs) { const t = 1 + (1 - (n - 36) / 60) * 2; c.fillRect(x - t / 2, 0, t, h); }
     });
     ro.observe(box); return () => { ro.disconnect(); cancelAnimationFrame(raf); };
   });
@@ -34,5 +34,5 @@
 <div bind:this={box} class="st" aria-hidden="true"><canvas bind:this={still}></canvas><canvas bind:this={live}></canvas></div>
 
 <style>
-  .st { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .st { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; } canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 </style>

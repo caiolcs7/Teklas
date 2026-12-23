@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addSplit, clearSplits } from '../../src/core/split';
+import { addSplit, clearSplits, dropMute } from '../../src/core/split';
 import { defaultPreset } from '../../src/core/preset';
 import { route } from '../../src/core/router';
 
@@ -27,5 +27,10 @@ describe('split', () => {
     const p = clearSplits(addSplit(defaultPreset(), 60));
     expect(p.zones).toEqual([]);
     expect(p.layers.every((l) => l.zoneId === null)).toBe(true);
+  });
+  it('tirar o som de uma zona não deixa teclas mudas', () => {
+    const p = addSplit(addSplit(defaultPreset(), 60), 72), gone = (i: number) => dropMute({ ...p, layers: p.layers.filter((_, j) => j !== i) });
+    for (const i of [0, 1, 2]) { const q = gone(i); expect(q.zones.length).toBe(2); for (const n of [36, 59, 60, 71, 72, 96]) expect(route(q, n, 100).length).toBe(1); }
+    expect(dropMute({ ...p, layers: [p.layers[0]] }).zones).toEqual([]); expect(dropMute(p).zones).toEqual(p.zones);
   });
 });

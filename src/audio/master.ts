@@ -7,6 +7,7 @@ import { Limiter } from './limiter';
 import { Reverb } from './reverb';
 
 export type MasterCfg = { reverb: ReverbCfg; delay: DelayCfg; bpm: number; comp: number; tone: number };
+const ROOM = 0.6; // volume da sala de pads e bateria
 const MAKEUP = 0.35, COMP_K = 6; // definidos por medição (tools/measure-mix.ts)
 
 /** Soma das camadas: cola (compressor suave), eco, ambiente e limiter. Sem look-ahead: atraso zero. */
@@ -14,6 +15,9 @@ export class Master {
   mono = false; asleep = true;
   /** envios das camadas para o bloco atual */
   readonly revL = new Float32Array(128); readonly revR = new Float32Array(128); readonly echL = new Float32Array(128); readonly echR = new Float32Array(128);
+  /** envio dos pads contínuos e da bateria: sala própria, que não depende do reverb do preset */
+  readonly roomL = new Float32Array(128); readonly roomR = new Float32Array(128);
+  private room: Reverb; private roomN = 0;
   private rev: Reverb; private old: Reverb | null = null; private oldN = 0; private echo: Echo; private lim: Limiter; private held: Held;
   private wet = 0; private wetT = 0; private ew = 0; private ewT = 0; private comp = 0; private compT = 0; private env = 0; private env2 = 0; private k2: number; private quiet = 0; private atk: number; private rel: number;
   private tl: Biquad; private th: Biquad;
@@ -21,6 +25,7 @@ export class Master {
   private ice: Reverb | null = null; private iceG = 0; private iceT = 0; private iceK = 0; private arm = 0; private revE = 0; private last: ReverbCfg | null = null; private drift = 0;
   constructor(private sr: number) {
     this.tl = new Biquad(sr, 'ls', 260, 0.6); this.th = new Biquad(sr, 'hs', 2600, 0.6);
+    this.room = new Reverb(sr, 'hall'); this.room.set({ type: 'hall', decay: 0.5, predelay: 0.1, damp: 0.4, lowcut: 0.4, mix: 1 });
     this.rev = new Reverb(sr, 'hall'); this.echo = new Echo(sr); this.lim = new Limiter(sr); this.held = new Held(sr, 0.06);
     this.atk = 1 - Math.exp(-1 / (0.02 * sr)); this.k2 = 1 - Math.exp(-1 / (0.015 * sr)); this.rel = 1 - Math.exp(-1 / (0.6 * sr));
   }
@@ -41,9 +46,11 @@ export class Master {
   }
   get frozen(): boolean { return this.arm > 0 || (this.ice !== null && this.iceT > 0); }
   process(l: Float32Array, r: Float32Array): void {
-    const n = l.length; if (this.arm && this.revE > 2e-5 && (this.arm += n) > this.sr * 0.6) this.capture(); const { revL, revR, echL, echR, rev, echo, mono, old, ice } = this, feed = this.arm ? 0.5 : 0; let peak = 0;
+    const n = l.length; if (this.arm && this.revE > 2e-5 && (this.arm += n) > this.sr * 0.6) this.capture(); const { revL, revR, echL, echR, roomL, roomR, room, rev, echo, mono, old, ice } = this, feed = this.arm ? 0.5 : 0; let peak = 0;
     for (let i = 0; i < n; i++) { const a = Math.abs(l[i]) + Math.abs(r[i]); if (a > peak) peak = a; }
     if (this.asleep) { if (peak === 0) return; this.asleep = false; }
+    // a sala só trabalha com pad ou bateria soando, e até a cauda acabar
+    for (let i = 0; i < n; i += 4) if (roomL[i] || roomR[i]) { this.roomN = this.sr * 6; break; } const hall = this.roomN > 0; if (hall) this.roomN -= n;
     this.tl.run(l, r); this.th.run(l, r); let { wet, ew, comp, env, env2, revE, iceG } = this, tail = 0; this.drift += (n * 0.4) / this.sr; const dl = 1 + 0.12 * Math.sin(this.drift), dr = 1 + 0.12 * Math.sin(this.drift * 0.77 + 2); const { k2 } = this; const k = 1 / (0.05 * this.sr);
     for (let i = 0; i < n; i++) {
       wet += (this.wetT - wet) * k; ew += (this.ewT - ew) * k; comp += (this.compT - comp) * k;
@@ -52,7 +59,8 @@ export class Master {
       rev.tick(revL[i] * g + eL * 0.3 + a * feed, revR[i] * g + eR * 0.3 + b * feed); let wL = rev.outL, wR = rev.outR; revE += (wL * wL + wR * wR - revE) * 2e-4;
       if (old) { old.tick(0, 0); const f = Math.min(1, this.oldN / (this.sr * 2)); wL += old.outL * f; wR += old.outR * f; if (this.oldN > 0) this.oldN--; }
       if (ice) { ice.tick(0, 0); const d = this.iceT - iceG, s = this.iceK; iceG = Math.abs(d) <= s ? this.iceT : iceG + (d > 0 ? s : -s); a += ice.outL * iceG * dl; b += ice.outR * iceG * dr; if (iceG > 1e-4) tail = 1; }
-      a += wL * wet + eL; b += wR * wet + eR; const q = Math.abs(wL) + Math.abs(wR) + Math.abs(eL) + Math.abs(eR); if (q > tail) tail = q;
+      if (hall) { room.tick(roomL[i] * g, roomR[i] * g); a += room.outL * ROOM; b += room.outR * ROOM; }
+      a += wL * wet + eL; b += wR * wet + eR; const q = Math.abs(wL) + Math.abs(wR) + Math.abs(eL) + Math.abs(eR) + (hall ? Math.abs(room.outL) + Math.abs(room.outR) : 0); if (q > tail) tail = q;
       if (mono) a = b = (a + b) * 0.5; l[i] = a; r[i] = b;
     }
     if (old && this.oldN <= 0) this.old = null; this.iceG = iceG; this.revE = revE < 1e-20 ? 0 : revE; if (ice && this.iceT === 0 && iceG === 0) this.ice = null;

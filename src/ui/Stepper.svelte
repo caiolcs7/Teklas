@@ -5,17 +5,16 @@
 
 <div class="st" role="group" aria-label={label}>
   <span class="lb">{label}</span>
-  <button type="button" aria-label="{label} menos" disabled={value <= min} onclick={() => onchange(value - 1)}>−</button>
-  {#key value}<output class={{ pos: value > 0, neg: value < 0 }}>{fmt(value)}</output>{/key}
-  <button type="button" aria-label="{label} mais" disabled={value >= max} onclick={() => onchange(value + 1)}>+</button>
+  <div><button type="button" data-nodrag aria-label="{label} menos" disabled={value <= min} onclick={() => onchange(value - 1)}>−</button>
+  {#key value}<output>{fmt(value)}</output>{/key}
+  <button type="button" data-nodrag aria-label="{label} mais" disabled={value >= max} onclick={() => onchange(value + 1)}>+</button></div>
 </div>
 
 <style>
-  .st { display: grid; grid-template-columns: 4.6em 44px minmax(3ch, 1fr) 44px; align-items: center; }
+  .st { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .lb { color: var(--mut); font-size: 15px; }
-  output { height: 44px; display: grid; place-items: center; background: var(--key); font: 700 20px var(--f); font-variant-numeric: tabular-nums; }
-  button { height: 44px; border: 0; background: var(--key); font: 700 22px/1 var(--f); }
-  button:first-of-type { border-radius: 3px 0 0 3px; } button:last-of-type { border-radius: 0 3px 3px 0; }
-  button:active { background: var(--ink); color: var(--bg); }
-  button:disabled { color: var(--mut); opacity: .5; }
+  .st div { display: grid; grid-template-columns: 42px minmax(3ch, 1fr) 42px; align-items: center; height: var(--sh, 44px); border-radius: 13px; background: #00000040; }
+  output { min-width: 42px; padding: 0 4px; text-align: center; font: 700 18px/1 var(--f); font-variant-numeric: tabular-nums; }
+  button { height: 100%; border-radius: 13px; font: 600 22px/1 var(--f); transition: transform .14s var(--ease), background .14s; }
+  button:active:not(:disabled) { background: #ffffff2b; transform: scale(.92); } button:disabled { opacity: .35; }
 </style>

@@ -46,3 +46,23 @@ export function clearSplits(p: Preset): Preset {
   q.layers.forEach((l) => (l.zoneId = null));
   return q;
 }
+
+/** primeiras teclas de cada divisa entre zonas, da esquerda para a direita */
+export const cuts = (p: Preset): number[] => [...p.zones].sort((a, b) => a.low - b.low).slice(1).map((z) => z.low);
+/** arrasta a divisa `i` até a tecla `note`; cada lado fica com pelo menos uma tecla */
+export function moveCut(p: Preset, i: number, note: number): Preset {
+  const q: Preset = structuredClone(p), z = q.zones.sort((a, b) => a.low - b.low), a = z[i], b = z[i + 1]; if (!a || !b) return q;
+  const n = Math.max(a.low + 1, Math.min(b.high, Math.round(note))); a.high = n - 1; b.low = n; return q;
+}
+/** um som em cada mão: o segundo som vai para a esquerda, os outros ficam na direita */
+export function splitHands(p: Preset): Preset {
+  const q: Preset = structuredClone(p); if (q.zones.length || q.layers.length < 2) return q;
+  q.zones = [{ id: 0, low: LOW, high: 59, color: LAYER_COLORS[0] }, { id: 1, low: 60, high: HIGH, color: LAYER_COLORS[1] }];
+  q.layers.forEach((l, i) => (l.zoneId = i === 1 ? 0 : 1)); return q;
+}
+/** zona que ficou sem som some, e a vizinha ocupa o lugar: tirar um som nunca deixa parte do teclado muda */
+export function dropMute(p: Preset): Preset {
+  if (p.layers.some((l) => l.zoneId === null)) return p; const q: Preset = structuredClone(p), z = q.zones.sort((a, b) => a.low - b.low);
+  for (let i = 0; i < z.length && z.length > 1; ) { if (q.layers.some((l) => l.zoneId === z[i].id)) { i++; continue; } const [x] = z.splice(i, 1); if (i) z[i - 1].high = x.high; else z[0].low = x.low; }
+  return z.length < 2 ? clearSplits(q) : q;
+}

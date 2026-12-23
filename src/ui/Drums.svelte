@@ -1,6 +1,6 @@
 <script module lang="ts">
-  /** peles, madeira e palmas, pratos e efeitos: três cores, para achar sem ler */
-  export const HUE = ['#e3a83b', '#edf1ec', '#f26a66', '#f3b6ae', '#e3a83b', '#e3a83b', '#e3a83b', '#a7ccd6', '#a7ccd6', '#a7ccd6', '#a7ccd6', '#8fc9ae'];
+  /** bumbo, caixa e palmas, tons, pratos e efeitos: cinco cores, para achar sem ler */
+  export const HUE = ['#f0434e', '#ff7f50', '#ff7f50', '#ff7f50', '#6f8df0', '#6f8df0', '#6f8df0', '#f2b632', '#f2b632', '#f2b632', '#f2b632', '#4fb98a'];
 </script>
 
 <script lang="ts">
@@ -22,11 +22,11 @@
 </div>
 
 <style>
-  .kit { display: grid; grid-template-columns: repeat(var(--kc, 4), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 4px; height: 100%; }
-  button { position: relative; overflow: hidden; border: 0; border-radius: 3px; background: var(--key); padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; touch-action: none; user-select: none; -webkit-user-select: none; }
-  button::before { content: ''; position: absolute; inset: 0; background: var(--h); opacity: .3; } button::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--h); }
-  u { position: absolute; inset: 0; background: var(--h); opacity: 0; } b, small { position: relative; } b { font: 700 19px/1.05 var(--f); font-stretch: 82%; }
-  button:active b { transform: translateY(1px); } small { color: #c9d4d1; font-size: 13.5px; font-weight: 600; display: flex; gap: 10px; padding-bottom: 3px; } span { opacity: .7; }
+  .kit { display: grid; grid-template-columns: repeat(var(--kc, 4), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 10px; height: 100%; }
+  button { position: relative; overflow: hidden; border-radius: var(--r3); background: color-mix(in srgb, var(--h) 44%, #1c0c15); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h) 80%, transparent); padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; touch-action: none; transition: transform .1s var(--ease); }
+  button:active { transform: scale(.97); }
+  u { position: absolute; inset: 0; background: var(--h); opacity: 0; } b, small { position: relative; } b { font: 650 18px/1.1 var(--f); font-stretch: 90%; } small { color: #fff; font-size: 13px; font-weight: 600; display: flex; gap: 10px; } span { opacity: .92; font-weight: 500; }
   @media (pointer: coarse) { span { display: none; } }
-  @media (max-height: 520px) { button { padding: 6px 9px; } b { font-size: 16px; } }
+  @media (max-width: 860px) { .kit { gap: 7px; } button { padding: 10px 11px; border-radius: 16px; } b { font-size: 16px; } }
+  @media (max-height: 520px) { button { padding: 7px 10px; } b { font-size: 15px; } }
 </style>

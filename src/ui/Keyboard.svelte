@@ -49,14 +49,14 @@
       const lit = on.has(k.note), g = glow.get(k.note) ?? 0;
       const y = band + g * 3; // tecla pressionada desce
       if (!k.black) {
-        c.fillStyle = preset.zones.length ? col : '#35494a'; c.fillRect(k.x, 0, k.w, band - 2);
-        c.fillStyle = mk ? mk[0] : '#edf1ec'; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); c.globalAlpha = 1; }
-        if (mk?.[1]) { c.fillStyle = '#0f1b1c'; c.font = `800 ${Math.min(15, k.w * 0.62)}px 'Archivo Variable', sans-serif`; c.textAlign = 'center'; c.fillText(mk[1], k.x + k.w / 2, h - 10); }
-        if (!mk && k.note % 12 === 0 && k.w > 15) { c.fillStyle = g > 0.5 ? '#0f1b1c' : '#7d8f8c'; c.font = `700 ${Math.min(13, k.w * 0.5)}px 'Archivo Variable', sans-serif`; c.textAlign = 'center'; c.fillText(`C${k.note / 12 - 1}`, k.x + k.w / 2, h - 12); }
-        if (!lit) { c.fillStyle = '#b9c4c1'; c.fillRect(k.x + 0.5, h - 4, k.w - 1.5, 4); }
+        c.fillStyle = preset.zones.length ? col : '#4b2630'; c.fillRect(k.x, 0, k.w, band - 2);
+        c.fillStyle = mk ? mk[0] : '#f8f1ee'; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x + 0.5, y, k.w - 1.5, kh - g * 3); c.globalAlpha = 1; }
+        if (mk?.[1]) { c.fillStyle = '#1a0910'; c.font = `800 ${Math.min(15, k.w * 0.62)}px 'Archivo Variable', sans-serif`; c.textAlign = 'center'; c.fillText(mk[1], k.x + k.w / 2, h - 10); }
+        if (!mk && k.note % 12 === 0 && k.w > 15) { c.fillStyle = g > 0.5 ? '#1a0910' : '#96797a'; c.font = `700 ${Math.min(13, k.w * 0.5)}px 'Archivo Variable', sans-serif`; c.textAlign = 'center'; c.fillText(`C${k.note / 12 - 1}`, k.x + k.w / 2, h - 12); }
+        if (!lit) { c.fillStyle = '#c9b8b4'; c.fillRect(k.x + 0.5, h - 4, k.w - 1.5, 4); }
       } else {
-        c.fillStyle = '#0f1b1c'; c.fillRect(k.x - 1, band, k.w + 2, k.h - band + 1);
-        c.fillStyle = mk ? (mk[0] === '#e3a83b' ? '#8a5f14' : '#4d7480') : '#22282a'; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); c.globalAlpha = 1; }
+        c.fillStyle = '#1a0910'; c.fillRect(k.x - 1, band, k.w + 2, k.h - band + 1);
+        c.fillStyle = mk ? (mk[0] === '#e3a83b' ? '#8a5f14' : '#4d7480') : '#2a171d'; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); if (g) { c.globalAlpha = g; c.fillStyle = col; c.fillRect(k.x, y, k.w, k.h - band - (1 - g) * 5); c.globalAlpha = 1; }
       }
     }
     if (glow.size > on.size) { last = t; schedule(); } else last = 0;
@@ -80,5 +80,5 @@
 <canvas bind:this={canvas} class="kb" data-testid="keyboard" aria-label="Teclado virtual" onpointerdown={(e) => { canvas.setPointerCapture(e.pointerId); touch(e, true); }} onpointermove={touch} onpointerup={lift} onpointercancel={lift}></canvas>
 
 <style>
-  .kb { display: block; width: 100%; height: 100%; touch-action: none; }
+  .kb { display: block; width: 100%; height: 100%; touch-action: none; border-radius: var(--r2); }
 </style>

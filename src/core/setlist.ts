@@ -12,6 +12,8 @@ export function move(s: Setlist, i: number, by: number): Setlist {
   const ids = [...s.ids]; [ids[i], ids[j]] = [ids[j], ids[i]];
   return { ids, pos: s.pos === i ? j : s.pos === j ? i : s.pos };
 }
+/** leva a entrada `i` para o lugar `j`, empurrando as outras */
+export function moveTo(s: Setlist, i: number, j: number): Setlist { let out = s; for (let k = i; k !== j && k >= 0 && k < s.ids.length; k += Math.sign(j - i)) out = move(out, k, Math.sign(j - i)); return out; }
 /** entradas de presets que não existem mais saem */
 export function prune(s: Setlist, has: (id: string) => boolean): Setlist {
   let out = s; for (let i = s.ids.length - 1; i >= 0; i--) if (!has(s.ids[i])) out = removeAt(out, i); return out;

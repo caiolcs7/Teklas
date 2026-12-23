@@ -18,9 +18,9 @@
 </div>
 
 <style>
-  .bd { position: relative; width: 64px; height: 100%; background: var(--pan); border-left: 1px solid var(--line); touch-action: none; cursor: ns-resize; overflow: hidden; user-select: none; -webkit-user-select: none; }
-  svg { position: absolute; inset: 0; width: 100%; height: 100%; } path { fill: none; stroke: var(--ochre); stroke-width: 4; vector-effect: non-scaling-stroke; }
-  i { position: absolute; left: 18px; right: 18px; height: 1px; background: var(--line); } .a { top: 10%; } .b { bottom: 10%; }
-  em { position: absolute; left: 10px; right: 10px; top: 50%; height: 34px; margin-top: -17px; border-radius: 3px; background: var(--ink); transition: transform .12s cubic-bezier(.3, 1.4, .5, 1); } .held em { background: var(--ochre); transition: none; }
-  span { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 0 8px; background: var(--pan); text-align: center; font: 700 14px var(--f); font-variant-numeric: tabular-nums; color: var(--mut); }
+  .bd { position: relative; width: 66px; height: 100%; border-radius: var(--r3); background: var(--pan); box-shadow: inset 0 0 0 1px var(--line); touch-action: none; cursor: ns-resize; overflow: hidden; }
+  svg { position: absolute; inset: 8px 0 auto; width: 100%; height: calc(100% - 42px); } path { fill: none; stroke: var(--red); stroke-width: 4; vector-effect: non-scaling-stroke; }
+  i { position: absolute; left: 20px; right: 20px; height: 1px; background: var(--line); } .a { top: 10%; } .b { bottom: 14%; }
+  em { position: absolute; left: 10px; right: 10px; top: calc(50% - 13px); height: 30px; margin-top: -15px; border-radius: 15px; background: #fff; box-shadow: 0 1px 4px #0008; transition: transform .16s var(--spring); } .held em { transition: none; }
+  span { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 0 10px; text-align: center; font: 700 14px var(--f); font-variant-numeric: tabular-nums; color: var(--mut); }
 </style>

@@ -39,7 +39,10 @@ export type LayerFx = {
   /** o volume respira no tempo da música, como se o bumbo o empurrasse */
   pump: { on: boolean; amount: number; rate: Beat };
   delay: number; reverb: number; // envios
+  /** ordem dos efeitos no sinal; ausente = a de fábrica (CHAIN) */
+  order?: FxKey[];
 };
+export type FxKey = 'comp' | 'wah' | 'drive' | 'phaser' | 'chorus' | 'tape' | 'tremolo' | 'rotary' | 'pump';
 /** Ajustes do sintetizador sobre a receita: cutoff/reso -1..1; attack em s; o resto 0..1 */
 export type SynthCfg = { cutoff: number; reso: number; attack: number; release: number; glide: number; vibrato: number };
 export type ReverbCfg = { type: SpaceType; decay: number; predelay: number; damp: number; lowcut: number; mix: number; /** chave do efeito no preset */ on?: boolean };

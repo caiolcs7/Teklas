@@ -1,4 +1,5 @@
-import type { Layer, LayerFx, SynthCfg } from '../core/types';
+import type { FxKey, Layer, LayerFx, SynthCfg } from '../core/types';
+import { CHAIN } from '../core/preset';
 import { canBend, INSTRUMENTS, type Eq } from '../core/instruments';
 import { Biquad } from './biquad';
 import { Bus } from './bus';
@@ -36,7 +37,11 @@ export class Strip {
   downbeat(): void { this.pump?.restart(); }
   /** perfil fixo no lugar do EQ do instrumento (pads contínuos: lugar na mixagem) */
   prof: Eq | null = null;
+  /** pads contínuos e bateria: usam a sala própria, não o reverb do preset */
+  own = false;
+  private seq: readonly FxKey[] = CHAIN; private next: readonly FxKey[] | null = null; private rise = false;
   set(f: LayerFx, y: SynthCfg, snap = false, bpm = 72): void {
+    const o = f.order ?? CHAIN; if (snap || this.asleep) { this.seq = o; this.next = null; } else if (o.some((k, i) => k !== this.seq[i])) this.next = o; else this.next = null;
     this.fx = f; const band = this.band && !INSTRUMENTS[this.inst]?.low; if (band || this.low) (this.low ??= new Biquad(this.sr, 'ls', 130, 0.7)).set(band ? -8 : 0, false); Object.assign(this.synth, y); // mesmo objeto: as vozes soando acompanham os botões
     this.rev = f.reverb; this.echo = f.delay; const e = this.prof ?? INSTRUMENTS[this.inst]?.eq ?? { body: 0, mud: 0, pres: 0, air: 0 }, { sr } = this, g = [0, e.body + f.eq.low, e.mud - (band ? 2.5 : 0), e.pres + (band ? 1.5 : 0), e.air + f.eq.high]; this.eq.forEach((b, i) => b.set(g[i], snap)); this.mid.set(f.eq.mid, snap);
     // insertos são criados quando ligados pela primeira vez: desligado não ocupa memória nem CPU
@@ -50,7 +55,12 @@ export class Strip {
   process(active: boolean, pedal: boolean): boolean {
     if (this.asleep) { if (!active) return false; this.asleep = false; }
     const { L, R } = this; this.res?.process(L, R, pedal); for (const b of this.eq) b.run(L, R); this.mid.run(L, R); this.low?.run(L, R);
-    this.comp?.process(L, R); this.wah?.process(L, R); for (const b of this.pre) b.run(L, R); this.drive?.process(L, R); for (const b of this.cab) b.run(L, R); this.phaser?.process(L, R); this.chorus?.process(L, R); this.tape?.process(L, R); this.trem?.process(L, R); this.rot?.process(L, R); this.pump?.process(L, R);
+for (const k of this.seq) {
+      if (k === 'drive') { for (const b of this.pre) b.run(L, R); this.drive?.process(L, R); for (const b of this.cab) b.run(L, R); }
+      else (k === 'comp' ? this.comp : k === 'wah' ? this.wah : k === 'phaser' ? this.phaser : k === 'chorus' ? this.chorus : k === 'tape' ? this.tape : k === 'tremolo' ? this.trem : k === 'rotary' ? this.rot : this.pump)?.process(L, R);
+    }
+    // ordem nova: um bloco descendo, troca, um bloco subindo (3 ms cada), sem estalo
+    if (this.next || this.rise) { const n = L.length, up = this.rise; for (let i = 0; i < n; i++) { const g = up ? i / n : 1 - i / n; L[i] *= g; R[i] *= g; } this.rise = false; if (!up && this.next) { this.seq = this.next; this.next = null; this.rise = true; } }
     if (active) { this.quiet = 0; return true; }
     let pk = 0; for (let i = 0; i < L.length; i += 4) pk = Math.max(pk, Math.abs(L[i]) + Math.abs(R[i]));
     if (pk < 1e-6) { if (++this.quiet > 60) { this.asleep = true; this.quiet = 0; } } else this.quiet = 0; return true;

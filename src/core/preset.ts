@@ -1,6 +1,6 @@
 import { INSTRUMENTS } from './instruments';
 import { fixPanel } from './panel';
-import type { ArpMode, Beat, DelayTime, Layer, LayerFx, Preset, SpaceType, SynthCfg, VelocityCurve, Zone } from './types';
+import type { ArpMode, Beat, DelayTime, FxKey, Layer, LayerFx, Preset, SpaceType, SynthCfg, VelocityCurve, Zone } from './types';
 
 export const LAYER_COLORS = ['#e3242f', '#e3a83b', '#a7ccd6', '#f3b6ae'];
 
@@ -16,6 +16,12 @@ export const ARPS: ArpMode[] = ['up', 'down', 'updown', 'random', 'order', 'chor
 /** duração em tempos (semínimas) */
 export const BEATS: Record<Beat, number> = { '1/2': 2, '1/4': 1, '1/8.': 0.75, '1/4t': 2 / 3, '1/8': 0.5, '1/8t': 1 / 3, '1/16': 0.25 };
 export const delaySecs = (time: DelayTime, bpm: number): number => (time === 'slap' ? 0.095 : (60 / bpm) * BEATS[time]);
+/** ordem de fábrica dos efeitos no sinal */
+export const CHAIN: readonly FxKey[] = ['comp', 'wah', 'drive', 'phaser', 'chorus', 'tape', 'tremolo', 'rotary', 'pump'];
+/** leva um efeito para o lugar de outro */
+export function reorder(order: readonly FxKey[], from: FxKey, to: FxKey): FxKey[] { const i = order.indexOf(from), j = order.indexOf(to), o = order.filter((k) => k !== from); if (i < 0 || j < 0) return [...order]; o.splice(j, 0, from); return o; }
+/** só guarda uma ordem completa e diferente da de fábrica */
+function fixOrder(f: LayerFx, x: unknown): LayerFx { const o = (x as Partial<LayerFx> | undefined)?.order; return Array.isArray(o) && o.length === CHAIN.length && CHAIN.every((k) => o.includes(k)) && o.some((k, i) => k !== CHAIN[i]) ? { ...f, order: [...o] } : f; }
 export const defaultFx = (): LayerFx => ({
   eq: { low: 0, mid: 0, high: 0 }, drive: { on: false, drive: 0.3, tone: 0.5, mix: 1 }, comp: { on: false, amount: 0.4 },
   chorus: { on: false, rate: 0.35, depth: 0.5, mix: 0.6 }, phaser: { on: false, rate: 0.3, depth: 0.7, feedback: 0.4, mix: 0.7 }, tremolo: { on: false, rate: 0.7, depth: 0.5, spread: 1 }, rotary: { on: false, fast: false, mix: 1 },
@@ -82,7 +88,7 @@ export function validatePreset(x: unknown): Preset {
       pan: clamp(l.pan, -1, 1, 0),
       velMin: Math.min(a, b), velMax: Math.max(a, b),
       zoneId: typeof l.zoneId === 'number' && zones.some((z) => z.id === l.zoneId) ? l.zoneId : null,
-      fx: (() => { const f = fx(l.fx); return f.pump.rate in BEATS ? f : { ...f, pump: { ...f.pump, rate: '1/4' as Beat } }; })(), synth: merge(defaultSynth(), l.synth, 0, 1, { cutoff: [-1, 1], reso: [-1, 1], attack: [0, 3] }), arp: l.arp !== false,
+      fx: (() => { const f = fixOrder(fx(l.fx), l.fx); return f.pump.rate in BEATS ? f : { ...f, pump: { ...f.pump, rate: '1/4' as Beat } }; })(), synth: merge(defaultSynth(), l.synth, 0, 1, { cutoff: [-1, 1], reso: [-1, 1], attack: [0, 3] }), arp: l.arp !== false,
     };
   });
   const out: Preset = {

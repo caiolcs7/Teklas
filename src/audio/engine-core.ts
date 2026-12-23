@@ -258,7 +258,7 @@ export class EngineCore {
 
   private setDrums(inst: string, vol: number, fx: LayerFx, keys: boolean): void {
     this.drumKeys = keys; if (this.drumStrip && this.drumStrip.inst !== inst) { this.retire(this.drumStrip); this.drumStrip = null; }
-    const y = defaultSynth(), fresh = !this.drumStrip, c = (this.drumStrip ??= new Strip(this.sampleRate, { instrument: inst, fx, synth: y })); c.set(fx, y); c.gain.set(taper(vol) * HEADROOM * (INSTRUMENTS[inst]?.gain ?? 1), 0); if (fresh) c.gain.snap();
+    const y = defaultSynth(), fresh = !this.drumStrip, c = (this.drumStrip ??= new Strip(this.sampleRate, { instrument: inst, fx, synth: y })); c.own = true; c.set(fx, y); c.gain.set(taper(vol) * HEADROOM * (INSTRUMENTS[inst]?.gain ?? 1), 0); if (fresh) c.gain.snap();
   }
   /** toca uma peça do kit: soa até o fim; o prato fechado abafa o aberto */
   private hit(strip: Strip, pad: number, vel: number): void {
@@ -327,7 +327,7 @@ export class EngineCore {
   }
 
   private setDrone(id: string | null, vol: number, fx: LayerFx, fade: number, prof?: Eq): void {
-    const synth = { cutoff: 0, reso: 0, attack: 0, release: 0.5, glide: 0, vibrato: 0 }, c = (this.droneStrip ??= new Strip(this.sampleRate, { instrument: 'drone', fx, synth })); c.prof = prof ?? null; c.set(fx, synth); c.gain.set(taper(vol) * HEADROOM * 0.6, 0); this.droneFade = fade;
+    const synth = { cutoff: 0, reso: 0, attack: 0, release: 0.5, glide: 0, vibrato: 0 }, c = (this.droneStrip ??= new Strip(this.sampleRate, { instrument: 'drone', fx, synth })); c.own = true; c.prof = prof ?? null; c.set(fx, synth); c.gain.set(taper(vol) * HEADROOM * 0.6, 0); this.droneFade = fade;
     if (id === this.droneId) return; this.droneId = id; for (const v of this.drones) if (v.active) v.fadeOut(id ? fade * 1.25 : fade); this.droneWait = !!id; this.startDrone();
   }
   /** começa quando a gravação chega; até lá o pad anterior já está saindo devagar */
@@ -432,7 +432,7 @@ export class EngineCore {
 
   /** efeitos de cada canal, fader e envios; raw: só as vozes (medições e testes) */
   private mix(outL: Float32Array, outR: Float32Array): void {
-    const m = this.master; m.revL.fill(0); m.revR.fill(0); m.echL.fill(0); m.echR.fill(0);
+    const m = this.master; m.revL.fill(0); m.revR.fill(0); m.roomL.fill(0); m.roomR.fill(0); m.echL.fill(0); m.echR.fill(0);
     for (const c of this.strips.values()) this.mixStrip(c, outL, outR);
     for (let i = this.retired.length - 1; i >= 0; i--) { this.mixStrip(this.retired[i], outL, outR); if (this.retired[i].asleep) { this.retired[i] = this.retired[this.retired.length - 1]; this.retired.pop(); } }
     if (this.droneStrip) this.mixStrip(this.droneStrip, outL, outR);
@@ -448,10 +448,10 @@ export class EngineCore {
     if (!active) for (const v of this.fx) if (v.strip === c) { active = true; break; }
     if (this.raw) c.asleep = false; else if (!c.process(active || c.fresh, this.pedal)) return;
     c.fresh = false;
-    const { L, R, gain: g, rev, echo } = c, m = this.master, n = outL.length;
+    const { L, R, gain: g, rev, echo } = c, m = this.master, n = outL.length, own = c.own, wL = own ? m.roomL : m.revL, wR = own ? m.roomR : m.revR;
     for (let i = 0; i < n; i++) {
       const t = i / n, a = L[i] * (g.prevL + (g.curL - g.prevL) * t), b = R[i] * (g.prevR + (g.curR - g.prevR) * t);
-      outL[i] += a; outR[i] += b; m.revL[i] += a * rev; m.revR[i] += b * rev; m.echL[i] += a * echo; m.echR[i] += b * echo;
+      outL[i] += a; outR[i] += b; wL[i] += a * rev; wR[i] += b * rev; m.echL[i] += a * echo; m.echR[i] += b * echo;
     }
   }
 

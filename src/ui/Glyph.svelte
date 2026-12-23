@@ -2,7 +2,7 @@
   import type { Instrument } from '../core/instruments';
   type G = Instrument['group'];
   /** cor de cada família de som, usada nos presets e na lista de sons */
-  export const FAMILY: Record<G, string> = { Pianos: '#edf1ec', 'E. Pianos': '#e3a83b', 'Órgãos': '#dc8f5a', Strings: '#f3b6ae', Pads: '#6fb1d6', Leads: '#f26a66', Synths: '#cfd36a', 'Baixo e guitarra': '#8fc9ae', Sopros: '#b9a3d8', 'Sinos e mallets': '#a7ccd6', Bateria: '#dcc3a1' };
+  export const FAMILY: Record<G, string> = { Pianos: '#ffe9e2', 'E. Pianos': '#e3a83b', 'Órgãos': '#dc8f5a', Strings: '#f3b6ae', Pads: '#6fb1d6', Leads: '#f26a66', Synths: '#cfd36a', 'Baixo e guitarra': '#8fc9ae', Sopros: '#b9a3d8', 'Sinos e mallets': '#a7ccd6', Bateria: '#dcc3a1' };
 </script>
 <script lang="ts">
   /** Desenho de cada família, em barras e traços. Com `play`, as peças se movem três vezes e param; com `live`, enquanto houver tecla presa. */
@@ -10,7 +10,7 @@
 </script>
 
 <svg viewBox="0 0 48 48" class={{ play, live }} aria-hidden="true">
-  {#if group === 'Pianos'}{#each [0, 1, 2, 3] as i (i)}<rect class="m" style="--i:{i}" x={2 + i * 11.5} y="6" width="9.5" height="36" />{/each}<rect class="cut" x="8.5" y="4" width="8" height="21" /><rect class="cut" x="31.5" y="4" width="8" height="21" />
+  {#if group === 'Pianos'}{#each ['M2 6h6.5v19h3v17H2z', 'M16.500 6H23v36h-9.500V25h3z', 'M25 6h6.500v19h3v17H25z', 'M39.500 6H46v36h-9.500V25h3z'] as d, i (i)}<path class="m" style="--i:{i}" {d} />{/each}
   {:else if group === 'E. Pianos'}{#each [0, 1, 2, 3, 4] as i (i)}<g class="m" style="--i:{i}"><rect x={3 + i * 9} y={8 + i * 4} width="4" height={34 - i * 4} /><rect x={1 + i * 9} y={8 + i * 4} width="8" height="4" /></g>{/each}
   {:else if group === 'Órgãos'}{#each [20, 30, 14, 24, 10] as h, i (i)}<g class="m" style="--i:{i}"><rect x={5 + i * 9} y="4" width="2.5" height={h} /><rect x={2.5 + i * 9} y={h + 2} width="7.5" height="11" /></g>{/each}
   {:else if group === 'Strings'}{#each [0, 1, 2, 3] as i (i)}<rect class="m" style="--i:{i}" x={8 + i * 9.5} y="3" width={3.4 - i * 0.6} height="42" />{/each}<rect x="0" y="27" width="48" height="4.5" transform="rotate(-14 24 29)" />
@@ -24,7 +24,7 @@
 </svg>
 
 <style>
-  svg { width: 100%; height: 100%; display: block; fill: currentColor; } .s { fill: none; stroke: currentColor; stroke-width: 5; } .cut { fill: var(--hole, var(--bg)); }
+  svg { width: 100%; height: 100%; display: block; fill: currentColor; } .s { fill: none; stroke: currentColor; stroke-width: 5; }
   .play .m { animation: dip .42s calc(var(--i) * 70ms) cubic-bezier(.3, 0, .2, 1) 3; } .play .swing { transform-origin: 24px 4px; animation: swing .5s ease-in-out 3; }
   .live .m { animation: dip .5s calc(var(--i) * 80ms) cubic-bezier(.3, 0, .2, 1) infinite; } .live .swing { transform-origin: 24px 4px; animation: swing .6s ease-in-out infinite; }
   @keyframes dip { 40% { transform: translateY(5px); } } @keyframes swing { 25% { transform: rotate(13deg); } 75% { transform: rotate(-13deg); } }
