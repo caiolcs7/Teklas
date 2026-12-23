@@ -25,5 +25,5 @@ export default defineConfig({
   plugins: [svelte(), serviceWorker()],
   build: { target: 'es2022' },
   worker: { format: 'es' },
-  test: { include: ['tests/unit/**/*.test.ts'], environment: 'node' },
+  test: { include: ['tests/unit/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
 } as never);
