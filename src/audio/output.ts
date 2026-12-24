@@ -6,6 +6,17 @@ export const AUX_DEF = 0.75;
 /** abaixo disso as caixas de um teclado portátil não falam, só distorcem */
 export const AUX_LOWCUT = 65;
 
+/**
+ * Atraso da nota até sair, em ms, pelo relógio da própria saída: onde o motor está escrevendo menos o que está soando agora.
+ * Somar baseLatency e outputLatency contava o bloco duas vezes. Sem relógio confiável, vale a estimativa do navegador.
+ */
+export function heardMs(c: { currentTime: number; outputLatency?: number; baseLatency?: number; getOutputTimestamp?: () => AudioTimestamp }, now: number): number {
+  const t = c.getOutputTimestamp?.(), guess = Math.max(c.outputLatency ?? 0, c.baseLatency ?? 0) * 1000;
+  if (!t?.performanceTime || t.contextTime === undefined) return guess;
+  const d = (c.currentTime - t.contextTime) * 1000 - (now - t.performanceTime);
+  return d > 0 && d < 1000 ? d : guess;
+}
+
 /** Último trecho antes da placa de som. No modo normal o motor vai direto; no cabo passam um corte de grave e um volume, sem atraso. */
 export class Output {
   private cut: BiquadFilterNode; private vol: GainNode; private mode: Out | null = null;

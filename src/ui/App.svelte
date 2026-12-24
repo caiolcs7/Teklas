@@ -498,7 +498,7 @@
     const wakeUp = () => { if (needsTap) activate(); };
     for (const t of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(t, wakeUp, true);
     document.addEventListener('visibilitychange', onVis);
-    const timer = setInterval(() => { if (engine) lat = { midi: engine.midiMs, out: engine.outputMs(), block: engine.blockMs() }; if (recAt) recSecs = Math.floor((Date.now() - recAt) / 1000); }, 1000);
+    const timer = setInterval(() => { if (engine) { const block = engine.blockMs(); lat = { midi: Math.max(0.1, engine.midiMs - block / 4), out: engine.outputMs(), block }; } /* a espera pelo bloco já está na saída */ if (recAt) recSecs = Math.floor((Date.now() - recAt) / 1000); }, 1000);
     (async () => {
       engine = await AudioEngine.create({ lowLatency: settings.lowLatency, quality });
       engine.onNotes((n) => (notes = n));
@@ -519,7 +519,7 @@
     return () => { for (const t of ['pointerdown', 'pointerup', 'keydown'] as const) removeEventListener(t, wakeUp, true); removeEventListener('keydown', onKey); removeEventListener('keyup', offKey); document.removeEventListener('visibilitychange', onVis); clearInterval(timer); };
   });
 
-  const total = $derived(lat.midi + lat.out), ms = (x: number) => x.toFixed(x < 10 ? 1 : 0).replace('.', ',');
+  const total = $derived(lat.out && lat.midi + lat.out), slow = $derived(windows && (lat.block > 6 || total > 30)), ms = (x: number) => x.toFixed(x < 10 ? 1 : 0).replace('.', ',');
 </script>
 
 {#snippet knob(label: string, value: number, make: (x: number) => Preset, def = 0, fmt = pct, min = 0, max = 1)}
@@ -635,11 +635,11 @@
             {#if settings.full}{@render toggle('Tempo preciso', 'Ritmo exato do toque em troca de 2,7 ms fixos a mais.', settings.precise, (v) => setSetting('precise', v))}{/if}
             <label class="tg"><span>Samples<small>{offline >= 1 ? 'Todos os sons salvos. Funciona sem internet.' : `Salvando os sons para uso sem internet: ${Math.floor(offline * 100)}%`}</small></span><select value={settings.quality} onchange={(e) => setSetting('quality', e.currentTarget.value as Settings['quality'])}><option value="auto">Automático ({quality === 'alta' ? 'completo' : 'leve'})</option><option value="alta">Completo</option><option value="leve">Leve</option></select></label>
           </div>
-          {#if lat.out}<p data-testid="atraso">Atraso agora: {ms(lat.midi + lat.out)} ms, com o som saindo em blocos de {ms(lat.block)} ms.{windows && lat.block > 6 ? ' Quem limita é o driver de som do Windows.' : ''}</p>{/if}
-          {#if windows && lat.block > 6}<details class="group"><summary>Como diminuir o atraso no Windows</summary><ol>
+          {#if lat.out}<p data-testid="atraso">Atraso agora: {ms(total)} ms. {ms(lat.midi)} do aplicativo, {ms(lat.block)} do bloco do driver, {ms(Math.max(0, lat.out - lat.block))} do {windows ? 'Windows e da placa de som' : 'sistema e da placa de som'}.{opened ? '' : ' O Atraso mínimo estava desligado quando o app abriu.'}</p>{/if}
+          {#if slow}<details class="group"><summary>Como diminuir o atraso no Windows</summary><ol>
             <li>Notebook na tomada, com o modo de energia em Melhor desempenho.</li>
             <li>Configurações, Sistema, Som, clique na saída em uso: em Aprimoramentos de áudio, escolha Desativado. Feche também o programa de efeitos de som do notebook (DTS, Dolby ou parecido).</li>
-            <li>Reabra o Teklas e veja o número acima. Se os blocos continuarem em 10 ms, siga para a troca do driver.</li>
+            <li>Feche e abra o Teklas e veja o número acima. O total acompanha o bloco: se ele continuar em 10 ms, siga para a troca do driver.</li>
             <li>Gerenciador de Dispositivos, Controladores de som: clique com o botão direito no áudio (Realtek), Atualizar driver, Procurar drivers no meu computador, Permitir que eu escolha. Marque Dispositivo de High Definition Audio e reinicie.</li>
             <li>Se algo piorar, volte pelo mesmo caminho e escolha Realtek.</li></ol></details>{/if}
         </div>

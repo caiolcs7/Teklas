@@ -1,7 +1,7 @@
 import type { LayerFx, Preset } from '../core/types';
 import type { Eq } from '../core/instruments';
 import type { SampleRef, Quality } from '../samples/manifest';
-import { Output, type Out } from './output';
+import { heardMs, Output, type Out } from './output';
 import workletUrl from './engine.worklet.ts?worker&url';
 
 export type EngineOptions = { lowLatency: boolean; quality: Quality };
@@ -118,6 +118,8 @@ export class AudioEngine {
   panic(): void { this.node.port.postMessage({ t: 'panic' }); }
   /** tamanho do bloco que o driver de som aceitou */
   blockMs(): number { return (this.ctx.baseLatency ?? 0) * 1000; }
-  outputMs(): number { return ((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000; }
+  private heard = 0;
+  /** do motor até o alto-falante, já com a espera pelo próximo bloco; média móvel, porque cada leitura varia até um bloco */
+  outputMs(): number { if (this.suspended) return 0; const s = heardMs(this.ctx, performance.now()); return (this.heard = this.heard ? this.heard * 0.8 + s * 0.2 : s); }
   onNotes(cb: (n: number[]) => void): void { this.notesCb = cb; }
 }

@@ -31,7 +31,7 @@ test('sustain automático: pelo botão do painel, a nota solta continua um pouco
 });
 
 test('atraso: mostra o número real e avisa que a mudança vale ao reabrir', async ({ page }) => {
-  await ready(page); await page.getByRole('button', { name: 'Ajustes' }).click(); await expect(page.getByTestId('atraso')).toContainText(/Atraso agora: [\d,]+ ms, com o som saindo em blocos de [\d,]+ ms/);
+  await ready(page); await page.getByRole('button', { name: 'Ajustes' }).click(); await expect(page.getByTestId('atraso')).toContainText(/Atraso agora: [\d,]+ ms\. [\d,]+ do aplicativo, [\d,]+ do bloco do driver, [\d,]+ do sistema/);
   await page.getByRole('switch', { name: 'Atraso mínimo' }).uncheck(); await page.getByRole('button', { name: /^Reabrir agora/ }).click();
   await page.getByRole('button', { name: 'Ajustes' }).click(); await expect(page.getByRole('switch', { name: 'Atraso mínimo' })).not.toBeChecked(); await expect(page.getByRole('button', { name: /^Reabrir agora/ })).toHaveCount(0);
 });
