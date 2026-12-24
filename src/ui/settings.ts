@@ -1,15 +1,20 @@
 import type { Eq } from '../core/instruments';
+import { AUX_DEF, type Out } from '../audio/output';
 import type { Quality } from '../samples/manifest';
 import type { Draft } from '../core/draft';
 import { validatePreset } from '../core/preset';
 import { emptySet, type Setlist } from '../core/setlist';
 
-export type Settings = { quality: 'auto' | Quality; lowLatency: boolean; precise: boolean; mono: boolean; /** mixagem para tocar com banda */ band: boolean; /** mostra tudo; desligado, só o que se usa sempre */ full: boolean };
+export type Settings = { quality: 'auto' | Quality; lowLatency: boolean; precise: boolean; mono: boolean; /** mixagem para tocar com banda */ band: boolean; /** mostra tudo; desligado, só o que se usa sempre */ full: boolean; /** por onde o som sai */ out: Out; /** nível no cabo, 0 a 1 */ aux: number; /** versão dos ajustes */ rev: number };
 const KEY = 'teklas:settings';
-const DEF: Settings = { quality: 'auto', lowLatency: true, precise: false, mono: false, band: false, full: false };
+const DEF: Settings = { quality: 'auto', lowLatency: true, precise: false, mono: false, band: false, full: false, out: 'line', aux: AUX_DEF, rev: 1 };
 
 export function loadSettings(): Settings {
-  try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...DEF }; }
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    // antes da revisão 1, falhas soltas desligavam o atraso mínimo para sempre e sem aviso: começa de novo
+    return { ...DEF, ...s, ...(s.rev ? {} : { lowLatency: true, rev: 1 }) };
+  } catch { return { ...DEF }; }
 }
 export function saveSettings(s: Settings): void {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* sem armazenamento */ }

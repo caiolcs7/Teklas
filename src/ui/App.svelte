@@ -26,6 +26,8 @@
   import Ambiente from './Ambiente.svelte';
   import Salvar from './Salvar.svelte';
   import Vu from './Vu.svelte';
+  import { DropWatch } from '../audio/drop-watch';
+  import { AUX_DEF } from '../audio/output';
   import { AudioEngine } from '../audio/audio-engine';
   import { MidiService, browserMidiAccess, type MidiStatus } from '../midi/midi-service';
   import { PresetStore } from '../store/preset-store';
@@ -57,7 +59,7 @@
   let presets = $state<Preset[]>([]);
   let notes = $state<number[]>([]);
   let midi = $state<MidiStatus>({ connected: false, name: null });
-  let lat = $state({ midi: 0, out: 0 });
+  let lat = $state({ midi: 0, out: 0, block: 0 });
   let progress = $state(0);
   let offline = $state(0);
   let needsTap = $state(true);
@@ -65,7 +67,8 @@
   let loadError = $state('');
   let tab = $state<'presets' | 'layers' | 'fx' | 'arp' | 'pads' | 'drums'>('presets');
   let config = $state(false);
-  let drops = $state(0);
+  /** ajuste de atraso com que o som abriu; mudar só vale ao reabrir */
+  const opened = settings.lowLatency, watch = new DropWatch(), windows = /Windows/.test(navigator.userAgent); let failed = $state(false);
   let naming = $state(false), extra = $state(false);
   let newName = $state('');
   let hits = $state<{ n: number; v: number }[]>([0, 1, 2, 3].map(() => ({ n: 0, v: 0 })));
@@ -208,7 +211,7 @@
   /** toca um acorde curto, para ouvir sem o teclado por perto */
   let playing = $state(false), demoT: number[] = []; const CHORD = [48, 55, 60, 64, 67, 72];
   function stopDemo() { demoT.forEach(clearTimeout); demoT = []; if (playing) for (const n of CHORD) onMidi(new Uint8Array([0x80, n, 0]), performance.now()); playing = false; }
-  function demo() { stopDemo(); if (engine?.suspended) void activate(); playing = true; CHORD.forEach((n, i) => demoT.push(window.setTimeout(() => onMidi(new Uint8Array([0x90, n, 84]), performance.now()), i * 130))); demoT.push(window.setTimeout(stopDemo, 2600)); }
+  function demo(vel = 84, gap = 130) { stopDemo(); if (engine?.suspended) void activate(); playing = true; CHORD.forEach((n, i) => demoT.push(window.setTimeout(() => onMidi(new Uint8Array([0x90, n, vel]), performance.now()), i * gap))); demoT.push(window.setTimeout(stopDemo, 2600)); }
   const setEq = (eq: LayerFx['eq']): Preset => edit({ fx: { ...snap().layers[cur].fx, eq } });
 
   const PARTNERS = ['pad-analogico', 'pad-cordas', 'cordas', 'pad-vozes', 'headroom', 'rhodes', 'orgao-flautas', 'sinos', 'metais-naipe'];
@@ -446,6 +449,7 @@
   function setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
     settings[k] = v;
     saveSettings($state.snapshot(settings));
+    if (k === 'out' || k === 'aux') engine?.setOut(settings.out, settings.aux);
     if (k === 'mono') engine?.setMono(v as boolean);
     if (k === 'band') engine?.setBand(v as boolean);
     if (k === 'precise') engine?.setPrecise(v as boolean);
@@ -492,13 +496,13 @@
     const wakeUp = () => { if (needsTap) activate(); };
     for (const t of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(t, wakeUp, true);
     document.addEventListener('visibilitychange', onVis);
-    const timer = setInterval(() => { if (engine) lat = { midi: engine.midiMs, out: engine.outputMs() }; if (recAt) recSecs = Math.floor((Date.now() - recAt) / 1000); }, 1000);
+    const timer = setInterval(() => { if (engine) lat = { midi: engine.midiMs, out: engine.outputMs(), block: engine.blockMs() }; if (recAt) recSecs = Math.floor((Date.now() - recAt) / 1000); }, 1000);
     (async () => {
       engine = await AudioEngine.create({ lowLatency: settings.lowLatency, quality });
       engine.onNotes((n) => (notes = n));
-      engine.setPrecise(settings.precise); engine.setMono(settings.mono); engine.setBand(settings.band);
+      engine.setPrecise(settings.precise); engine.setMono(settings.mono); engine.setOut(settings.out, settings.aux); engine.setBand(settings.band);
       // aparelho que falha com o buffer mínimo: o motor já reduz vozes na hora; o buffer seguro vale na próxima abertura
-      engine.dropoutCb = (n) => { drops = n; if (n === 3 && settings.lowLatency) setSetting('lowLatency', false); };
+      engine.dropoutCb = () => { if (document.visibilityState === 'visible' && watch.add(performance.now()) && opened && settings.lowLatency) { failed = true; setSetting('lowLatency', false); } };
       needsTap = engine.suspended;
       engine.ctx.addEventListener('statechange', () => { needsTap = engine!.suspended; });
       requestWake();
@@ -508,12 +512,12 @@
       preset = validatePreset($state.snapshot(presets.find((p) => p.id === last.id) ?? presets[0]));
       engine.setPreset(snap());
       connectMidi();
-      await loadSounds();
+      await loadSounds(); watch.ready(performance.now());
     })().catch((e) => (loadError = String(e?.message ?? e)));
     return () => { for (const t of ['pointerdown', 'pointerup', 'keydown'] as const) removeEventListener(t, wakeUp, true); removeEventListener('keydown', onKey); removeEventListener('keyup', offKey); document.removeEventListener('visibilitychange', onVis); clearInterval(timer); };
   });
 
-  const total = $derived(lat.midi + lat.out);
+  const total = $derived(lat.midi + lat.out), ms = (x: number) => x.toFixed(x < 10 ? 1 : 0).replace('.', ',');
 </script>
 
 {#snippet knob(label: string, value: number, make: (x: number) => Preset, def = 0, fmt = pct, min = 0, max = 1)}
@@ -614,13 +618,25 @@
         <div>
           <h3>Som</h3>
           <div class="group">
+            <div class="saida"><span>Por onde o som sai</span><Seg label="Por onde o som sai" options={[['line', 'Interface ou caixa'], ['aux', 'Cabo no teclado']]} value={settings.out} onchange={(v) => setSetting('out', v)} />
+              {#if settings.out === 'aux'}<small>Para o cabo P2 do computador na entrada AUX do teclado. Baixa o nível e tira o grave profundo, que estouram essa entrada e as caixas dele.</small>
+                <div class="nivel">{@render bar('Nível no cabo', settings.aux, AUX_DEF, (v) => setSetting('aux', v))}<button type="button" class="tecla soft" onclick={() => (playing ? stopDemo() : demo(118, 0))}>{playing ? 'Parar' : 'Tocar um acorde forte'}</button></div>
+                <small>Deixe o volume do Windows em 50%. Toque o acorde forte: se estourar, baixe o nível aqui. O volume final fica no botão do teclado.</small>{/if}
+            </div>
             {@render toggle('Saída mono', 'Ligue se o som vai para uma caixa só ou por um cabo mono.', settings.mono, (v) => setSetting('mono', v))}
             {@render toggle('Com banda', 'Tira o grave que briga com o baixo e o bumbo. É o mesmo botão Banda do painel.', settings.band, (v) => setSetting('band', v))}
-            {#if settings.full}{@render toggle('Atraso mínimo', drops >= 3 ? 'Este aparelho falhou com o menor buffer. O buffer seguro entra na próxima abertura.' : 'Usa o menor buffer do aparelho. Mudança vale ao reabrir.', settings.lowLatency, (v) => setSetting('lowLatency', v))}
-            {@render toggle('Tempo preciso', 'Ritmo exato do toque em troca de 2,7 ms fixos a mais.', settings.precise, (v) => setSetting('precise', v))}{/if}
+            {@render toggle('Atraso mínimo', failed ? 'O som falhou três vezes em um minuto. Ao reabrir, entra o modo mais seguro.' : 'O som responde o mais rápido que o aparelho consegue. Desligue só se ouvir estalos.', settings.lowLatency, (v) => { failed = false; setSetting('lowLatency', v); })}
+            {#if settings.lowLatency !== opened}<button type="button" onclick={() => location.reload()}><span>Reabrir agora<small>A mudança no atraso vale ao reabrir.</small></span></button>{/if}
+            {#if settings.full}{@render toggle('Tempo preciso', 'Ritmo exato do toque em troca de 2,7 ms fixos a mais.', settings.precise, (v) => setSetting('precise', v))}{/if}
             <label class="tg"><span>Samples<small>{offline >= 1 ? 'Todos os sons salvos. Funciona sem internet.' : `Salvando os sons para uso sem internet: ${Math.floor(offline * 100)}%`}</small></span><select value={settings.quality} onchange={(e) => setSetting('quality', e.currentTarget.value as Settings['quality'])}><option value="auto">Automático ({quality === 'alta' ? 'completo' : 'leve'})</option><option value="alta">Completo</option><option value="leve">Leve</option></select></label>
           </div>
-          {#if settings.full}<p>Atraso: motor {lat.midi.toFixed(1).replace('.', ',')} ms, saída {lat.out.toFixed(1).replace('.', ',')} ms.</p>{/if}
+          {#if lat.out}<p data-testid="atraso">Atraso agora: {ms(lat.midi + lat.out)} ms, com o som saindo em blocos de {ms(lat.block)} ms.{windows && lat.block > 6 ? ' Quem limita é o driver de som do Windows.' : ''}</p>{/if}
+          {#if windows && lat.block > 6}<details class="group"><summary>Como diminuir o atraso no Windows</summary><ol>
+            <li>Notebook na tomada, com o modo de energia em Melhor desempenho.</li>
+            <li>Configurações, Sistema, Som, clique na saída em uso: em Aprimoramentos de áudio, escolha Desativado. Feche também o programa de efeitos de som do notebook (DTS, Dolby ou parecido).</li>
+            <li>Reabra o Teklas e veja o número acima. Se os blocos continuarem em 10 ms, siga para a troca do driver.</li>
+            <li>Gerenciador de Dispositivos, Controladores de som: clique com o botão direito no áudio (Realtek), Atualizar driver, Procurar drivers no meu computador, Permitir que eu escolha. Marque Dispositivo de High Definition Audio e reinicie.</li>
+            <li>Se algo piorar, volte pelo mesmo caminho e escolha Realtek.</li></ol></details>{/if}
         </div>
         <div>
           <h3>Seus dados</h3>
@@ -856,6 +872,7 @@
   .group { border-radius: var(--rp); background: var(--pan); box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; } .main p { font-size: 16px; color: var(--mut); }
   .wait { animation: wait .7s ease-in-out infinite alternate; } @keyframes wait { to { opacity: .45; } }
   .tg, .group > button, .file { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 60px; padding: 10px 16px; text-align: left; font-weight: 650; font-size: 16.5px; cursor: pointer; } .group > * + :is(.tg, button, .file) { border-top: 1px solid var(--line); } .group > button:active, .file:active { background: var(--well); } .tg span, .group > button span, .file span { flex: 1; } .group small { display: block; color: var(--mut); font-weight: 500; font-size: 15px; line-height: 1.3; } .group small:empty { display: none; }
+  .saida { display: grid; gap: 10px; padding: 14px 16px; font-weight: 650; font-size: 16.5px; } .nivel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px 16px; } details.group summary { min-height: 52px; padding: 14px 16px; font-weight: 650; cursor: pointer; } details.group ol { margin: 0; padding: 0 16px 14px 36px; display: grid; gap: 9px; color: var(--mut); font-size: 15.5px; line-height: 1.4; }
   .group select { height: 44px; border: 0; border-radius: var(--rk); padding: 0 12px; background: var(--key); box-shadow: inset 0 0 0 1px var(--edge); font-weight: 600; } .file { position: relative; } .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } .del { color: var(--red-2); }
 
   /* ---- sons e repertório ---- */
@@ -917,6 +934,7 @@
     .cards { grid-template-columns: 1fr 1fr; gap: 12px 8px; } .pre { grid-template-columns: 40px minmax(0, 1fr); column-gap: 9px; min-height: 66px; padding: 8px 9px 8px 8px; border-radius: var(--rk-l); } .pre i { width: 40px; height: 40px; padding: 8px; } .pre b { font-size: 15.5px; white-space: normal; line-height: 1.1; } .pre small { font-size: 13px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
     .fams { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 5px; } .presets { gap: 11px; }
     .ajustes, .layers, .rack { grid-template-columns: minmax(0, 1fr); } .how > div:first-child button { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; } .opt { grid-template-columns: minmax(0, 1fr); gap: 5px; } .opt :global(.seg) { justify-self: stretch; }
+    .nivel { grid-template-columns: minmax(0, 1fr); }
     .grip { width: 36px; } .mini { width: 40px; } .group select { max-width: 148px; }
     .main > .deckp, .main > .deckd { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 14px; } .deckp .desk { grid-template-rows: none; } .desk { gap: 11px; overflow: visible; } .mix { grid-template-columns: 1fr 1fr; grid-auto-rows: 44px; gap: 5px 16px; padding: 10px 12px; } .esc h2 { display: none; } .esc :global(.seg) { gap: 9px 6px; } .esc :global(.seg button) { min-height: 42px; font-size: 14.5px; } .now { min-height: 48px; } .now b { font-size: 19px; } .now small { font-size: 14px; } .now button { min-height: 44px; }
     .deckd { --kc: 3; } .tgls { grid-template-columns: 1fr 1fr; } .vols { display: block; } .deckd .desk { grid-template-rows: auto; } .deckd .mix { display: none; } .deckd.mixing { grid-template-rows: auto minmax(0, 1fr) !important; } .deckd.mixing .hits { display: none; } .deckd.mixing .desk { overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr); grid-row: 1 / -1; } .deckd.mixing .mix { display: grid; }

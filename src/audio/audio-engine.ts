@@ -1,6 +1,7 @@
 import type { LayerFx, Preset } from '../core/types';
 import type { Eq } from '../core/instruments';
 import type { SampleRef, Quality } from '../samples/manifest';
+import { Output, type Out } from './output';
 import workletUrl from './engine.worklet.ts?worker&url';
 
 export type EngineOptions = { lowLatency: boolean; quality: Quality };
@@ -17,7 +18,10 @@ export class AudioEngine {
   private rec: { m: MediaRecorder; out: MediaStreamAudioDestinationNode; parts: Blob[] } | null = null;
   private pingId = 0;
 
+  private out: Output;
+
   private constructor(readonly ctx: AudioContext, private node: AudioWorkletNode) {
+    this.out = new Output(ctx, node);
     this.ear = ctx.createAnalyser(); this.ear.fftSize = 1024; node.connect(this.ear); // ramo paralelo: não acrescenta atraso à saída
     node.port.onmessage = (e) => {
       const m = e.data;
@@ -44,7 +48,6 @@ export class AudioEngine {
     const node = new AudioWorkletNode(ctx, 'teklas-engine', {
       numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { maxVoices, tailBudget },
     });
-    node.connect(ctx.destination);
     if (o.quality === 'leve') node.port.postMessage({ t: 'lite', on: true });
     const e = new AudioEngine(ctx, node);
     setInterval(() => e.ping(), 2000);
@@ -89,6 +92,8 @@ export class AudioEngine {
   drone(id: string | null, vol: number, fx: LayerFx, fade: number, prof?: Eq): void { this.node.port.postMessage({ t: 'drone', id, vol, fx, fade, prof }); }
   drums(inst: string, vol: number, fx: LayerFx, keys: boolean, levels: number[]): void { this.node.port.postMessage({ t: 'drums', inst, vol, fx, keys, levels }); }
   hit(pad: number, vel: number): void { this.node.port.postMessage({ t: 'hit', pad, vel }); }
+  /** interface ou cabo na entrada AUX do teclado; a gravação sai antes disso, sempre inteira */
+  setOut(mode: Out, level: number): void { this.out.set(mode, level); }
   setMono(on: boolean): void { this.node.port.postMessage({ t: 'mono', on }); }
   freeze(on: boolean): void { this.node.port.postMessage({ t: 'freeze', on }); }
   setBand(on: boolean): void { this.node.port.postMessage({ t: 'band', on }); }
@@ -109,6 +114,8 @@ export class AudioEngine {
     return new Promise((res) => { r.m.onstop = () => { this.node.disconnect(r.out); res(r.parts.length ? new Blob(r.parts, { type: r.m.mimeType }) : null); }; r.m.stop(); });
   }
   panic(): void { this.node.port.postMessage({ t: 'panic' }); }
+  /** tamanho do bloco que o driver de som aceitou */
+  blockMs(): number { return (this.ctx.baseLatency ?? 0) * 1000; }
   outputMs(): number { return ((this.ctx.baseLatency ?? 0) + (this.ctx.outputLatency ?? 0)) * 1000; }
   onNotes(cb: (n: number[]) => void): void { this.notesCb = cb; }
 }
