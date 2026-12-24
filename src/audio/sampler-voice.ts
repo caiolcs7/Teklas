@@ -72,18 +72,20 @@ export class SamplerVoice {
 
   get active(): boolean { return this.s !== null || this.vaOn; }
 
-  /** Release até -80 dB em `timeSec`. */
-  release(timeSec: number): void {
-    if (this.vaOn) { this.va!.release(); return; }
+  /** nota solta que ainda soa pelo sustain automático */
+  ringing = false;
+  /** Release até -80 dB em `timeSec`; `hang` é o sustain automático, que só alonga. */
+  release(timeSec: number, hang = 0): void {
+    this.ringing = hang > 0; if (this.vaOn) { this.va!.release(hang); return; }
     if (!this.s || this.fadeStep) return;
-    this.relCoef = Math.exp(Math.log(SILENCE) / Math.max(0.01, timeSec) / this.ctxRate);
+    this.relCoef = Math.exp(Math.log(SILENCE) / Math.max(0.01, timeSec, hang) / this.ctxRate);
   }
 
   steal(): void { if (this.vaOn) this.va!.steal(); else if (this.s) this.fadeStep = this.env / (0.005 * this.ctxRate); }
 
   stop(): void {
     if (this.s) this.s.users = Math.max(0, (this.s.users ?? 1) - 1);
-    this.vaOn = false; this.s = null; this.note = -1; this.bus = null; this.strip = null;
+    this.ringing = false; this.vaOn = false; this.s = null; this.note = -1; this.bus = null; this.strip = null;
   }
 
   /** Soma a voz em out[from..to). Devolve false quando terminou. */

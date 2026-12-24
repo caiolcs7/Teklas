@@ -72,4 +72,17 @@ export const GROUPS = ['Pianos', 'E. Pianos', 'Órgãos', 'Strings', 'Sopros', '
 /** famílias que acompanham o bend; piano, órgão, sino e bateria ficam firmes */
 const BENDS = new Set<string>(['Strings', 'Sopros', 'Pads', 'Leads', 'Synths', 'Baixo e guitarra']);
 export const canBend = (id: string): boolean => BENDS.has(INSTRUMENTS[id]?.group);
+/**
+ * Sustain automático: quanto do tempo escolhido vale para cada família. Fora da lista a nota para ao soltar a tecla:
+ * órgão, solo e bateria perdem o desenho se ficarem soando, e baixo embola.
+ */
+const SUSTAINS: Partial<Record<Instrument['group'], number>> = { Pianos: 1, 'E. Pianos': 1, Strings: 1, Pads: 1, 'Sinos e mallets': 1, 'Baixo e guitarra': 0.8, Synths: 0.7, Sopros: 0.5 };
+export type SusLen = 'curto' | 'medio' | 'longo';
+/** segundos até sumir (-80 dB); o ouvido perde a nota por volta da metade */
+export const SUS_SEC: Record<SusLen, number> = { curto: 1.7, medio: 2.8, longo: 4.4 };
+/** cauda da nota solta sem pedal, em segundos; 0 = este som não usa. O grave some antes, para o acorde seguinte não embolar. */
+export function autoSustain(id: string, note: number, sec: number): number {
+  const d = INSTRUMENTS[id], k = d && !d.low ? SUSTAINS[d.group] ?? 0 : 0;
+  return sec * k * (0.6 + 0.4 * Math.min(1, Math.max(0, (note - 36) / 24)));
+}
 export const KITS = Object.keys(INSTRUMENTS).filter((i) => INSTRUMENTS[i].kit);

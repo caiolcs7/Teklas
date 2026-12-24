@@ -10,7 +10,7 @@ import { Arp } from './arp';
 import { Va } from './va';
 import { VA } from '../core/va-patches';
 import type { LayerFx } from '../core/types';
-import { INSTRUMENTS, type Eq } from '../core/instruments';
+import { INSTRUMENTS, autoSustain, type Eq } from '../core/instruments';
 import { defaultSynth } from '../core/preset';
 import { bendOf } from '../core/bend';
 
@@ -36,6 +36,7 @@ export type EngineMsg =
   | { t: 'freeze'; on: boolean }
   /** mixagem para tocar com banda */
   | { t: 'band'; on: boolean }
+  | { t: 'autosus'; /** segundos; 0 desliga */ sec: number }
   | { t: 'panic' };
 
 export type EngineOut =
@@ -140,6 +141,7 @@ export class EngineCore {
       case 'hit': if (this.drumStrip) this.hit(this.drumStrip, m.pad, m.vel); break;
       case 'freeze': this.master.freeze(m.on); break;
       case 'band': this.band = m.on; if (this.preset) this.setPreset(this.preset); break;
+      case 'autosus': this.autoSus = m.sec; break;
       case 'panic': this.panic(); break;
       case 'midi':
         if (this.precise && m.at !== undefined) this.queue.push({ d: m.d, at: m.at });
@@ -283,7 +285,9 @@ export class EngineCore {
     this.trigger(phys, phys, vel, false); // camadas fora do arpejador tocam normalmente
     if (route(p, phys, vel).some((t) => p.layers.find((l) => l.id === t.layerId)!.arp)) this.arp.noteOn(phys, vel);
   }
-  private noteOff(phys: number): void { this.bendOff(phys); this.arp.noteOff(phys); this.untrigger(phys); }
+  private noteOff(phys: number): void { this.bendOff(phys); this.arp.noteOff(phys); this.untrigger(phys, false, this.autoSus); }
+  /** sustain automático, para tocar sem pedal; só na nota solta com a mão: pedal e arpejador abafam como sempre */
+  private autoSus = 0;
 
   /** abre as vozes de uma nota; `slot` identifica quem a soltou depois (tecla ou arpejador) */
   private trigger(slot: number, note: number, vel: number, arp?: boolean): void {
@@ -291,6 +295,7 @@ export class EngineCore {
     const keys: string[] = [];
     for (const t of route(p, note, vel, arp)) {
       const layer = p.layers.find((l) => l.id === t.layerId)!, strip = this.strips.get(layer.id)!, def = INSTRUMENTS[layer.instrument], patch = VA[layer.instrument];
+      if (this.autoSus) for (const v of this.voices) if (v.ringing && v.note === t.note && v.layerId === layer.id) v.release(0.3); // a mesma nota de novo: a cauda anterior sai, senão as repetições se somam
       if (patch?.mono) { keys.push(this.monoOn(strip, layer.id, layer.instrument, slot, t.note, t.velocity)); continue; }
       if (def?.kit) { this.hit(strip, note % 12, t.velocity); continue; }
       const set = this.samples.get(layer.instrument); if (!patch && !set?.length) continue;
@@ -317,12 +322,12 @@ export class EngineCore {
     if (legato) { this.vm.hold(i); this.voices[i].retune(note, y); return key; }
     const from = i >= 0 ? this.voices[i].hz : null, v = this.open(key, strip, layerId, inst, vel); v.startVa(patch, y, note, vel / 127, stageVelGain(vel, INSTRUMENTS[inst].dyn), this.sampleRate, from); this.dress(v, strip, layerId, inst, vel); return key;
   }
-  private untrigger(slot: number, force = false): void {
+  private untrigger(slot: number, force = false, hang = 0): void {
     const keys = this.held.get(slot); if (!keys) return; this.held.delete(slot); this.notesVersion++;
     for (const k of keys) {
       const strip = this.monos.get(k);
       if (strip) { const j = strip.stack.findIndex((x) => x.phys === slot), top = j === strip.stack.length - 1; if (j >= 0) strip.stack.splice(j, 1); if (strip.stack.length) { const i = this.vm.find(k); if (top && i >= 0) this.voices[i].retune(strip.stack[strip.stack.length - 1].note, strip.synth); continue; } }
-      this.releaseVoices(this.vm.noteOff(k, force), true);
+      this.releaseVoices(this.vm.noteOff(k, force), true, hang);
     }
   }
 
@@ -338,18 +343,19 @@ export class EngineCore {
   }
 
   /** abafa as vozes; `noise` dispara o som de soltura (o abafador caindo), limitado por evento */
-  private releaseVoices(vs: number[], noise: boolean): void {
+  private releaseVoices(vs: number[], noise: boolean, sus = 0): void {
     let k = 0;
     const scale = vs.length > 1 ? 1 / Math.sqrt(vs.length) : 1;
     for (const v of vs) {
       const voice = this.voices[v];
       if (!voice.active) continue;
-      if (noise && voice.s && voice.strip && voice.note < 89 && k < MAX_NOISE_PER_EVENT) {
+      const hang = sus && autoSustain(voice.inst, voice.note, sus);
+      if (noise && !hang && voice.s && voice.strip && voice.note < 89 && k < MAX_NOISE_PER_EVENT) {
         k++;
         this.fxHit(`${voice.inst}:rel`, voice.note, RELEASE_LEVEL * scale * (voice.vel / 127) ** 2, voice.strip as Strip);
       }
       const rel = INSTRUMENTS[voice.inst]?.release ?? 'piano';
-      voice.release(rel === 'piano' ? releaseFor(voice.note) : rel * 2.2);
+      voice.release(rel === 'piano' ? releaseFor(voice.note) : rel * 2.2, hang);
     }
   }
 

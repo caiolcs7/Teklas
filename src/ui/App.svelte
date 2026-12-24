@@ -32,7 +32,7 @@
   import { MidiService, browserMidiAccess, type MidiStatus } from '../midi/midi-service';
   import { PresetStore } from '../store/preset-store';
   import { Library, pickQuality } from '../samples/sample-loader';
-  import { canBend, GROUPS, INSTRUMENTS, KITS } from '../core/instruments';
+  import { SUS_SEC, canBend, GROUPS, INSTRUMENTS, KITS } from '../core/instruments';
   import { VA } from '../core/va-patches';
   import { Reverb } from '../audio/reverb';
   import { CHAIN, defaultFx, defaultLayer, defaultPreset, defaultSynth, BEATS, delaySecs, LAYER_COLORS, reorder, validatePreset } from '../core/preset';
@@ -446,12 +446,14 @@
     }
   }
 
+  const applySus = () => engine?.setAutoSustain(settings.sus ? SUS_SEC[settings.susLen] : 0);
   function setSetting<K extends keyof Settings>(k: K, v: Settings[K]) {
     settings[k] = v;
     saveSettings($state.snapshot(settings));
     if (k === 'out' || k === 'aux') engine?.setOut(settings.out, settings.aux);
     if (k === 'mono') engine?.setMono(v as boolean);
     if (k === 'band') engine?.setBand(v as boolean);
+    if (k === 'sus' || k === 'susLen') applySus();
     if (k === 'precise') engine?.setPrecise(v as boolean);
   }
 
@@ -486,7 +488,7 @@
       if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !typing && presets.length > 1 && !(e.target instanceof HTMLInputElement)) {
         go(e.key === 'ArrowRight' ? 1 : -1);
       }
-      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !drumming) { if (e.key.toLowerCase() === 'f') freeze(); else if (e.key.toLowerCase() === 'g') void record(); }
+      if (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !drumming) { if (e.key.toLowerCase() === 'f') freeze(); else if (e.key.toLowerCase() === 'g') void record(); else if (e.key.toLowerCase() === 's') setSetting('sus', !settings.sus); }
     };
     const offKey = (e: KeyboardEvent) => { if (keyBend && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { keyBend = false; pull(0); } };
     addEventListener('keyup', offKey);
@@ -500,7 +502,7 @@
     (async () => {
       engine = await AudioEngine.create({ lowLatency: settings.lowLatency, quality });
       engine.onNotes((n) => (notes = n));
-      engine.setPrecise(settings.precise); engine.setMono(settings.mono); engine.setOut(settings.out, settings.aux); engine.setBand(settings.band);
+      engine.setPrecise(settings.precise); engine.setMono(settings.mono); engine.setOut(settings.out, settings.aux); engine.setBand(settings.band); applySus();
       // aparelho que falha com o buffer mínimo: o motor já reduz vozes na hora; o buffer seguro vale na próxima abertura
       engine.dropoutCb = () => { if (document.visibilityState === 'visible' && watch.add(performance.now()) && opened && settings.lowLatency) { failed = true; setSetting('lowLatency', false); } };
       needsTap = engine.suspended;
@@ -625,6 +627,9 @@
             </div>
             {@render toggle('Saída mono', 'Ligue se o som vai para uma caixa só ou por um cabo mono.', settings.mono, (v) => setSetting('mono', v))}
             {@render toggle('Com banda', 'Tira o grave que briga com o baixo e o bumbo. É o mesmo botão Banda do painel.', settings.band, (v) => setSetting('band', v))}
+            <div class="saida sus">{@render toggle('Sustain automático', 'Para tocar sem pedal: ao soltar a tecla, a nota some devagar. É o botão Sustain do painel.', settings.sus, (v) => setSetting('sus', v))}
+              {#if settings.sus}<Seg label="Duração do sustain" options={[['curto', 'Curto'], ['medio', 'Médio'], ['longo', 'Longo']]} value={settings.susLen} onchange={(v) => setSetting('susLen', v)} /><small>Vale para pianos, cordas, pads, guitarras, sopros e sinos. Órgão, baixo, solo e bateria continuam parando na hora. O pedal, se houver, funciona junto.</small>{/if}
+            </div>
             {@render toggle('Atraso mínimo', failed ? 'O som falhou três vezes em um minuto. Ao reabrir, entra o modo mais seguro.' : 'O som responde o mais rápido que o aparelho consegue. Desligue só se ouvir estalos.', settings.lowLatency, (v) => { failed = false; setSetting('lowLatency', v); })}
             {#if settings.lowLatency !== opened}<button type="button" onclick={() => location.reload()}><span>Reabrir agora<small>A mudança no atraso vale ao reabrir.</small></span></button>{/if}
             {#if settings.full}{@render toggle('Tempo preciso', 'Ritmo exato do toque em troca de 2,7 ms fixos a mais.', settings.precise, (v) => setSetting('precise', v))}{/if}
@@ -646,7 +651,7 @@
             {#if changed}<button type="button" onclick={restore}><span>Desfazer as mudanças em {preset.name}</span></button>{/if}
             {#if presets.length > 1 && !making}<button type="button" class="del" onclick={() => { if (wiping) { config = false; void removePreset(); } wiping = !wiping; }} onblur={() => (wiping = false)}><span>{wiping ? `Toque de novo para excluir ${preset.name}` : `Excluir o preset ${preset.name}`}</span></button>{/if}
           </div>
-          <p>Teclas do computador: setas trocam o preset, 1 a = ligam os pads, F congela, G grava, espaço silencia tudo.</p>
+          <p>Teclas do computador: setas trocam o preset, 1 a = ligam os pads, F congela, S liga o sustain, G grava, espaço silencia tudo.</p>
           <p>Pânico corta na hora tudo o que está soando: nota presa, pad contínuo ou Freeze. Não apaga nem muda nada.</p>
         </div>
       </section>
@@ -810,12 +815,13 @@
         {:else}<Slab pic={x.id} row={lying} label={x.label} delay={i * 40} min={x.min} max={x.max} def={home(x)} value={x.get(preset)} fmt={(v) => short(x, v)} oninput={(v) => live(x.set(snap(), v, orig))} onchange={(v) => commit(x.set(snap(), v, orig))} />{/if}
       {/each}
     </div>
-    {#if tuning === null}<div class="sw">
+    {#if tuning === null}<div class={['sw', { seis: settings.full }]}>
       <button type="button" class="tecla ice" aria-pressed={frozen} onclick={freeze}>Freeze</button>
-      {#if settings.full}<button type="button" class="tecla" aria-pressed={preset.arp.on} onclick={() => commit({ ...snap(), arp: { ...snap().arp, on: !preset.arp.on } })}>Arp</button>{/if}
+      <button type="button" class="tecla" aria-pressed={settings.sus} title="Sustain automático: ao soltar a tecla, a nota some devagar, como com pedal" onclick={() => setSetting('sus', !settings.sus)}>Sustain</button>
+      {#if settings.full}<button type="button" class="tecla arpa" aria-pressed={preset.arp.on} onclick={() => commit({ ...snap(), arp: { ...snap().arp, on: !preset.arp.on } })}>Arp</button>{/if}
       <button type="button" class="tecla" aria-pressed={settings.band} title="Tira o grave do seu som para não brigar com o baixo e o bumbo da banda" onclick={() => setSetting('band', !settings.band)}>Banda</button>
       {#if settings.full}<button type="button" class="tecla rec" aria-pressed={recAt > 0} aria-label={recAt ? 'Parar a gravação' : 'Gravar'} onclick={record}><i></i>{recAt ? clock(recSecs) : 'Gravar'}</button>
-      <button type="button" class="tecla swap" aria-label="Trocar controles" title="Escolher quais controles ficam nos faders" onclick={() => build(() => { tuning = 0; config = false; picking = null; })}><Icon name="swap" /><span>Trocar controles</span></button>{/if}
+      <button type="button" class="tecla swap" aria-label="Trocar controles" title="Escolher quais controles ficam nos faders" onclick={() => build(() => { tuning = 0; config = false; picking = null; })}><Icon name="swap" /><span>Trocar</span></button>{/if}
     </div>{/if}
   </section>{/if}
 
@@ -860,7 +866,7 @@
   .slabs { grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; min-height: 0; } .mutes { display: flex; gap: 8px; } .mutes button { --on: var(--key); --ond: var(--press); --onfg: var(--ink); --rim: var(--edge) !important; flex: 1; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 10px; font-size: 14.5px; line-height: 1.1; text-align: left; } .mutes i { flex: none; width: 28px; height: 28px; padding: 6px; border-radius: var(--rs); background: var(--k); color: var(--kt); transition: background-color .16s; } .mutes button[aria-pressed='false'] { --face: transparent; color: var(--mut); } .mutes button[aria-pressed='false'] i { background: var(--well); color: var(--mut); } .mutes span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .muitas span { display: none; } .muitas button { justify-content: center; }
   .sw { grid-row: 3; display: flex; flex-wrap: wrap; gap: 11px 8px; } .sw button { flex: 1 1 auto; min-width: 44px; min-height: 48px; padding: 0 10px; font-size: 15.5px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-  .swap { flex-basis: 100% !important; } .rec i { width: 13px; height: 13px; border-radius: 50%; background: var(--red); } .rec[aria-pressed='true'] i { background: var(--paper); animation: blink 1s steps(2) infinite; } @keyframes blink { 50% { opacity: .2; } }
+  .seis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .seis button { padding: 0 4px; } .rec i { width: 13px; height: 13px; border-radius: 50%; background: var(--red); } .rec[aria-pressed='true'] i { background: var(--paper); animation: blink 1s steps(2) infinite; } @keyframes blink { 50% { opacity: .2; } }
   .slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; touch-action: none; cursor: grab; border-radius: var(--rk-l); } .slot b { font: 650 14.5px/1.1 var(--f); } .slot em { font: 700 15px var(--fd); }
   .app[data-tab='pads'].deck .chip { display: none; }
   .tuning.app { grid-template: 'top top top' auto 'tabs main live' minmax(0, 1fr) / 96px minmax(0, 1fr) 330px; } .tuning .kbd { display: none; }
@@ -872,6 +878,7 @@
   .group { border-radius: var(--rp); background: var(--pan); box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; } .main p { font-size: 16px; color: var(--mut); }
   .wait { animation: wait .7s ease-in-out infinite alternate; } @keyframes wait { to { opacity: .45; } }
   .tg, .group > button, .file { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 60px; padding: 10px 16px; text-align: left; font-weight: 650; font-size: 16.5px; cursor: pointer; } .group > * + :is(.tg, button, .file) { border-top: 1px solid var(--line); } .group > button:active, .file:active { background: var(--well); } .tg span, .group > button span, .file span { flex: 1; } .group small { display: block; color: var(--mut); font-weight: 500; font-size: 15px; line-height: 1.3; } .group small:empty { display: none; }
+  .sus > :global(.tg) { padding: 0; min-height: 44px; }
   .saida { display: grid; gap: 10px; padding: 14px 16px; font-weight: 650; font-size: 16.5px; } .nivel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px 16px; } details.group summary { min-height: 52px; padding: 14px 16px; font-weight: 650; cursor: pointer; } details.group ol { margin: 0; padding: 0 16px 14px 36px; display: grid; gap: 9px; color: var(--mut); font-size: 15.5px; line-height: 1.4; }
   .group select { height: 44px; border: 0; border-radius: var(--rk); padding: 0 12px; background: var(--key); box-shadow: inset 0 0 0 1px var(--edge); font-weight: 600; } .file { position: relative; } .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } .del { color: var(--red-2); }
 
@@ -929,7 +936,7 @@
     .globals { display: none; order: 2; flex: 1 1 calc(100% - 50px); flex-wrap: wrap; } .extra .name { flex-basis: calc(100% - 160px); } .extra .globals { display: flex; } .deck .extra .globals { display: none; } .globals :global(.st) { flex: 1 1 100%; justify-content: space-between; } .globals > button { flex: 1; padding: 0 10px; font-size: 15.5px; } .globals form { flex: 1 1 100%; } .globals form input { flex: 1; }
     .dica { padding: 10px 10px 14px 14px; gap: 10px; } .dica p { font-size: 15.5px; }
     .tabs { flex-direction: row; gap: 4px; } .trilho { flex: 1 1 0; grid-auto-rows: auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .trilho i { inset: 0 auto 0 0; height: auto; width: calc((100% - (var(--n) - 1) * var(--g)) / var(--n)); transform: translateX(calc(var(--i) * (100% + var(--g)))); } .tabs button { height: 54px; gap: 3px; font-size: 13px; } .tabs .mais { height: 54px; margin: 0; flex: 0 0 46px; } .tabs :global(svg) { width: 22px; height: 22px; } .tudo .tabs { --g: 2px; gap: 2px; } .tudo .tabs button { font-size: 11.5px; } .tudo .tabs .mais { flex-basis: 40px; }
-    .live { padding: 10px 12px 15px; gap: 11px; border-radius: var(--rp); grid-template-rows: none; } .slabs, .sw { grid-row: auto; } .slabs { grid-template-columns: 1fr 1fr; gap: 8px 16px; } .slabs > :global(.s) { height: 46px; } .mutes button { min-height: 42px; } .sw { flex-wrap: nowrap; gap: 6px; } .sw button { min-height: 44px; font-size: 14.5px; padding: 0 6px; } .swap { flex: 0 0 44px !important; } .swap span { display: none; } .slot { flex-direction: row; min-height: 52px; padding: 0 12px 0 8px; } .slot b { flex: 1; text-align: left; }
+    .live { padding: 10px 12px 15px; gap: 11px; border-radius: var(--rp); grid-template-rows: none; } .slabs, .sw { grid-row: auto; } .slabs { grid-template-columns: 1fr 1fr; gap: 8px 16px; } .slabs > :global(.s) { height: 46px; } .mutes button { min-height: 42px; } .sw { display: flex; flex-wrap: nowrap; gap: 6px; } .arpa { display: none !important; } .sw button { min-height: 44px; font-size: 14px; padding: 0 3px; } .swap { flex: 0 0 44px !important; } .swap span { display: none; } .slot { flex-direction: row; min-height: 52px; padding: 0 12px 0 8px; } .slot b { flex: 1; text-align: left; }
     .kbd { height: clamp(64px, 11dvh, 120px); } .dobra { height: 86px; } .dobra + .kbd { display: none; } .app[data-tab='pads'].deck .chip { display: flex; } .deckp .now { display: none; }
     .cards { grid-template-columns: 1fr 1fr; gap: 12px 8px; } .pre { grid-template-columns: 40px minmax(0, 1fr); column-gap: 9px; min-height: 66px; padding: 8px 9px 8px 8px; border-radius: var(--rk-l); } .pre i { width: 40px; height: 40px; padding: 8px; } .pre b { font-size: 15.5px; white-space: normal; line-height: 1.1; } .pre small { font-size: 13px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
     .fams { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 5px; } .presets { gap: 11px; }
@@ -957,11 +964,11 @@
   /* ---- celular deitado ---- */
   @media (orientation: landscape) and (max-height: 520px) {
     .app { grid-template: 'top top top top' auto 'tabs main main live' minmax(0, 1fr) 'tabs dobra kbd kbd' auto / 74px 286px minmax(0, 1fr) 264px; gap: 8px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); } .app:not(.puxa) .kbd { grid-column-start: dobra; } .deck.app, .over.app:not(.tuning) { grid-template: 'top top' auto 'tabs main' minmax(0, 1fr) / 74px minmax(0, 1fr); } .tuning.app { grid-template: 'top top top' auto 'tabs main live' minmax(0, 1fr) / 74px minmax(0, 1fr) 264px; } .over:not(.tuning) :is(.live, .kbd), .tuning .kbd { display: none; }
-    .app > header { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; } .bar { order: 1; display: flex; gap: 8px; min-height: 0; } .brand, .lat { display: none; } .status:is(span) { font-size: 0; gap: 0; } .status.off:is(span) { font-size: 13.5px; gap: 6px; } button.status { min-height: 38px; } .load { font-size: 13px; } .round { width: 42px; height: 38px; } .panic, .chip { min-height: 38px; padding: 0 12px; }
+    .app > header { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; } .bar { order: 1; display: flex; gap: 8px; min-height: 0; } .brand, .lat { display: none; } .status:is(span) { font-size: 0; gap: 0; } .status.off:is(span) { font-size: 13.5px; gap: 6px; } button.status { min-height: 38px; max-width: 136px; padding: 0 10px; white-space: normal; text-align: left; font-size: 13px; line-height: 1.1; } .load { font-size: 13px; max-width: 74px; line-height: 1.1; } .round { width: 42px; height: 38px; } .panic, .chip { min-height: 38px; padding: 0 12px; }
     .hero { min-height: 48px; padding: 4px 8px 9px; gap: 6px; border-radius: var(--rk-l); flex-wrap: wrap; } h1 { font-size: 20px; } .mark { width: 24px; height: 24px; } .name { gap: 9px; flex: 1 1 0; } .name small { font-size: 13px; line-height: 1.1; } .chord { font-size: 16px; padding: 5px 9px; min-width: 44px; } .dots { display: grid; } .deck .dots { display: none; } .globals { display: none; flex: 1 1 100%; --sh: 40px; } .extra .globals { display: flex; } .globals > button, .globals form button, form input { min-height: 38px; height: 38px; }
     .dica { padding: 6px 8px 10px 14px; } .dica div { min-height: 0; } .dica p { font-size: 14.5px; line-height: 1.2; } .dica button { min-height: 38px; } .ajudando .kbd { display: none; }
     .tabs { --g: 2px; gap: 2px; } .trilho { flex: 1 1 0; } .tabs button { font-size: 12.5px; gap: 1px; border-radius: var(--rk); } .trilho i { border-radius: var(--rk); } .tabs :global(svg) { width: 20px; height: 20px; } .tabs .mais { height: 34px; grid-auto-flow: column; gap: 4px; align-items: center; } .tabs .mais :global(svg) { width: 14px; height: 14px; } .tudo .tabs button:not(.mais) :global(svg) { display: none; }
-    .live { padding: 8px 10px 12px; gap: 9px; border-radius: var(--rk-l); } .slabs { gap: 8px; } .slabs > :global(.s) { font-size: 13px; gap: 3px; } .mutes button { min-height: 34px; } .mutes span { display: none; } .mutes button { justify-content: center; } .sw { flex-wrap: nowrap; gap: 5px; } .sw button { min-height: 38px; font-size: 13px; gap: 4px; padding: 0 4px; } .rec i { width: 9px; height: 9px; } .swap { flex: 0 0 38px !important; } .swap span { display: none; } .slot { gap: 4px; } .slot b { font-size: 13px; }
+    .live { padding: 8px 10px 12px; gap: 9px; border-radius: var(--rk-l); } .slabs { gap: 8px; } .slabs > :global(.s) { font-size: 13px; gap: 3px; } .mutes button { min-height: 34px; } .mutes span { display: none; } .mutes button { justify-content: center; } .sw { display: flex; flex-wrap: nowrap; gap: 5px; } .arpa { display: none !important; } .sw button { min-height: 38px; font-size: 12.5px; gap: 3px; padding: 0 2px; } .rec:not([aria-pressed='true']) i { display: none; } .rec i { width: 9px; height: 9px; } .swap { flex: 0 0 34px !important; } .swap span { display: none; } .slot { gap: 4px; } .slot b { font-size: 13px; }
     .app:is([data-tab='layers'], [data-tab='fx'], [data-tab='arp']):not(.over) { grid-template-areas: 'top top top top' 'tabs main main main' 'tabs dobra kbd kbd'; } .app:is([data-tab='layers'], [data-tab='fx'], [data-tab='arp']):not(.over) :is(.live, .kbd) { display: none; }
     .criando.app { grid-template: 'top top' auto 'tabs main' minmax(0, 1fr) 'tabs passo' auto / 74px minmax(0, 1fr); } .criando .kbd { display: none; } .criando .tabs button:not(.mais) :global(svg) { display: none; } .passo button { min-height: 40px; font-size: 14.5px; } .inicio { align-content: start; gap: 8px; } .inicio h2 { font-size: 18px; } .inicio > div { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; } .inicio button { min-height: 0; padding: 12px; } .inicio i { width: 34px; height: 34px; padding: 8px; margin-bottom: 4px; } .inicio b { font-size: 16px; } .inicio small { font-size: 13.5px; } .topo { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: start; } .topo > :global(*) { flex: none; flex-wrap: nowrap; } .sets button, .criando .who button { min-height: 38px; } .novo i { padding: 11px; }
     .kbd, .dobra { height: 84px; } .how > div:first-child button { min-height: 54px; padding: 6px 12px; } .cards { grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 11px 7px; } .pre { grid-template-columns: 38px minmax(0, 1fr); min-height: 52px; padding: 6px 10px 6px 7px; column-gap: 9px; border-radius: var(--rk-l); } .pre i { width: 38px; height: 38px; padding: 8px; } .pre b { font-size: 15px; } .pre small { font-size: 13px; } .fams { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 5px; } .fams button { min-height: 38px; } .presets { gap: 9px; } .rack, .layers { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }

@@ -96,6 +96,8 @@ export class AudioEngine {
   setOut(mode: Out, level: number): void { this.out.set(mode, level); }
   setMono(on: boolean): void { this.node.port.postMessage({ t: 'mono', on }); }
   freeze(on: boolean): void { this.node.port.postMessage({ t: 'freeze', on }); }
+  /** sustain automático: segundos até a nota solta sumir; 0 desliga */
+  setAutoSustain(sec: number): void { this.node.port.postMessage({ t: 'autosus', sec }); }
   setBand(on: boolean): void { this.node.port.postMessage({ t: 'band', on }); }
   /** pico atual da saída, 0 a 1 */
   level(): number { this.ear.getFloatTimeDomainData(this.wave); let p = 0; for (const x of this.wave) { const a = Math.abs(x); if (a > p) p = a; } return p; }

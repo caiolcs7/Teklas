@@ -31,7 +31,7 @@ export class Va {
   constructor(private sr: number) {}
 
   start(p: VaPatch, c: SynthCfg, note: number, vel: number, gain: number, from: number | null): void {
-    initTables(this.sr); this.p = p; this.c = c; this.vel = vel; this.amp = gain; this.t = 0; this.pbN = this.pb; this.a = this.f = 0; this.aStage = this.fStage = 0; this.rel = 0; this.lp.fill(0); this.dcL = this.dcR = 0; this.bp.fill(0); this.bend = -p.scoop * (0.35 + 0.65 * vel);
+    initTables(this.sr); this.p = p; this.c = c; this.vel = vel; this.amp = gain; this.t = 0; this.pbN = this.pb; this.a = this.f = 0; this.hang = 0; this.aStage = this.fStage = 0; this.rel = 0; this.lp.fill(0); this.dcL = this.dcR = 0; this.bp.fill(0); this.bend = -p.scoop * (0.35 + 0.65 * vel);
     for (let i = 0; i < this.ph.length; i++) { this.seed = (this.seed * 16807 + 7) % 2147483647; this.ph[i] = p.sync ? 0 : (this.seed / 2147483647) * N; }
     const rnd = () => { this.seed = (this.seed * 16807 + 7) % 2147483647; return (this.seed / 1073741823.5 - 1) * this.slop; }; for (let i = 0; i < this.off.length; i++) this.off[i] = rnd() * 2.4; this.cutOff = rnd() * 0.08; this.wander = 0.22 + rnd() * 0.1;
     this.lfo = this.ph[0] / N; this.dph = this.ph[1] / N;
@@ -41,13 +41,15 @@ export class Va {
   /** legato: muda de nota deslizando, sem reatacar */
   retune(note: number, c: SynthCfg): void { this.c = c; this.target = 440 * 2 ** ((note - 69) / 12); this.setGlide(); }
   get hz(): number { return this.freq; }
-  release(): void { if (this.aStage < 3) { this.aStage = 3; this.fStage = 3; } }
+  /** solta a nota; `sec` alonga o release até sumir (-80 dB) nesse tempo, sem encurtar o do timbre */
+  release(sec = 0): void { this.hang = sec / 2.03; if (this.aStage < 3) { this.aStage = 3; this.fStage = 3; } }
+  private hang = 0;
   steal(): void { this.aStage = 4; }
 
   /** soma em out[from..to); devolve o pico, ou -1 quando terminou */
   render(L: Float32Array, R: Float32Array, from: number, to: number): number {
     const p = this.p!, c = this.c!, { sr, ph, dt, lp } = this, u = Va.lite ? Math.min(2, p.uni) : p.uni, w = N / sr; let pk = 0;
-    const at = 1 / (Math.max(0.002, p.a + c.attack) * sr), dk = 1 - Math.exp(-1 / (p.d * sr * 0.4)), rk = 1 - Math.exp(-1 / (Math.max(0.03, p.r * (0.25 + c.release * 1.5)) * sr * 0.22)), fa = 1 / (Math.max(0.001, p.fa) * sr), fd = 1 - Math.exp(-1 / (p.fd * sr * 0.4)), sk = 1 / (0.005 * sr);
+    const at = 1 / (Math.max(0.002, p.a + c.attack) * sr), dk = 1 - Math.exp(-1 / (p.d * sr * 0.4)), rk = 1 - Math.exp(-1 / (Math.max(0.03, this.hang, p.r * (0.25 + c.release * 1.5)) * sr * 0.22)), fa = 1 / (Math.max(0.001, p.fa) * sr), fd = 1 - Math.exp(-1 / (p.fd * sr * 0.4)), sk = 1 / (0.005 * sr);
     const ug = 0.9 / Math.sqrt(u), res = Math.min(3.9, (p.res + c.reso) * 4), poles = p.poles === 2 ? 2 : 4, dr = p.drive, comp = 1 / (0.55 + dr * 0.45), noise = p.noise, bk = Math.exp(-16 / (0.045 * sr)), bp = this.bp, bg = this.bg, talk = p.talk;
     let g = this.cut, dg = 0, table = SAW[0], table2 = SAW[0], subInc = 0;
     for (let i = from; i < to; i++) {

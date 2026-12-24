@@ -1,13 +1,13 @@
-import type { Eq } from '../core/instruments';
+import type { Eq, SusLen } from '../core/instruments';
 import { AUX_DEF, type Out } from '../audio/output';
 import type { Quality } from '../samples/manifest';
 import type { Draft } from '../core/draft';
 import { validatePreset } from '../core/preset';
 import { emptySet, type Setlist } from '../core/setlist';
 
-export type Settings = { quality: 'auto' | Quality; lowLatency: boolean; precise: boolean; mono: boolean; /** mixagem para tocar com banda */ band: boolean; /** mostra tudo; desligado, só o que se usa sempre */ full: boolean; /** por onde o som sai */ out: Out; /** nível no cabo, 0 a 1 */ aux: number; /** versão dos ajustes */ rev: number };
+export type Settings = { quality: 'auto' | Quality; lowLatency: boolean; precise: boolean; mono: boolean; /** mixagem para tocar com banda */ band: boolean; /** sustain automático, para tocar sem pedal */ sus: boolean; susLen: SusLen; /** mostra tudo; desligado, só o que se usa sempre */ full: boolean; /** por onde o som sai */ out: Out; /** nível no cabo, 0 a 1 */ aux: number; /** versão dos ajustes */ rev: number };
 const KEY = 'teklas:settings';
-const DEF: Settings = { quality: 'auto', lowLatency: true, precise: false, mono: false, band: false, full: false, out: 'line', aux: AUX_DEF, rev: 1 };
+const DEF: Settings = { quality: 'auto', lowLatency: true, precise: false, mono: false, band: false, sus: false, susLen: 'medio', full: false, out: 'line', aux: AUX_DEF, rev: 1 };
 
 export function loadSettings(): Settings {
   try {

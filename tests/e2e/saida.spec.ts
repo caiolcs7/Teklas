@@ -21,6 +21,15 @@ test('cabo no teclado: sai mais baixo, continua soando, e a escolha fica guardad
   await page.getByRole('button', { name: 'Interface ou caixa' }).click(); await expect(page.getByText('Tocar um acorde forte')).toHaveCount(0);
 });
 
+test('sustain automático: pelo botão do painel, a nota solta continua um pouco; a escolha e a duração ficam guardadas', async ({ page }) => {
+  await ready(page); const b = page.getByRole('button', { name: 'Sustain', exact: true });
+  const left = async () => { for (const n of [60, 64, 67]) await send(page, 0x90, n, 100); await page.waitForTimeout(500); for (const n of [60, 64, 67]) await send(page, 0x80, n, 0); await page.waitForTimeout(400); const p = await page.evaluate(() => { const b = new Float32Array(32768); (window as unknown as { __ear: AnalyserNode }).__ear.getFloatTimeDomainData(b); return b.slice(-4096).reduce((q, x) => Math.max(q, Math.abs(x)), 0); }); await page.waitForTimeout(2500); return p; };
+  const off = await left(); await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true'); expect(await left()).toBeGreaterThan(off * 1.6);
+  await page.getByRole('button', { name: 'Ajustes' }).click(); await page.getByRole('button', { name: 'Longo' }).click(); await page.reload();
+  await expect(b).toHaveAttribute('aria-pressed', 'true'); await page.getByRole('button', { name: 'Ajustes' }).click(); await expect(page.getByRole('button', { name: 'Longo' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('switch', { name: 'Sustain automático' }).uncheck(); await expect(b).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('atraso: mostra o número real e avisa que a mudança vale ao reabrir', async ({ page }) => {
   await ready(page); await page.getByRole('button', { name: 'Ajustes' }).click(); await expect(page.getByTestId('atraso')).toContainText(/Atraso agora: [\d,]+ ms, com o som saindo em blocos de [\d,]+ ms/);
   await page.getByRole('switch', { name: 'Atraso mínimo' }).uncheck(); await page.getByRole('button', { name: /^Reabrir agora/ }).click();
